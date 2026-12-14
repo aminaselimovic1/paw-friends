@@ -16,15 +16,19 @@ use OpenApi\Attributes as OA;
     version: '1.0',
     description: 'REST API of PawFriends: pet adoption and veterinary records (IT 2001 Web Programming).'
         . "\n\nErrors always come as JSON `{\"error\": \"...\"}`: **400** invalid input, "
-        . '**401** wrong email or password, **404** not found, '
+        . '**401** wrong email or password, or no valid token, '
+        . '**403** logged in, but the wrong role or not your own data, **404** not found, '
         . '**405** the URL exists but not with this method, '
         . '**409** the request breaks a business rule (e.g. the email is taken, the pet is adopted), '
         . '**503** the external breed API is unavailable, **500** an unexpected server error '
         . '(the details are only in the server log).'
-        . "\n\n**Login:** POST /auth/register and POST /auth/login answer with a JWT that is valid for 24 hours. "
-        . 'The other endpoints start asking for it, with role checks (401/403), in the next part of Milestone 4.'
+        . "\n\n**Login:** POST /auth/login (or /auth/register) answers with a JWT that is valid for 24 hours. "
+        . 'Click **Authorize**, paste the token (without the word Bearer) and Swagger sends it with every request. '
+        . 'Endpoints with a lock need it; the pets, shelters, breed info, login and register are public.'
 )]
 #[OA\Server(url: API_BASE_URL, description: 'This server')]
+// Every endpoint needs the token, except the public ones, which say security: []
+#[OA\OpenApi(security: [['bearerAuth' => []]])]
 // The login token (Reading 07). Swagger UI shows an Authorize button for it:
 // paste the token there once, without the word Bearer.
 #[OA\SecurityScheme(
@@ -86,6 +90,15 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'email', type: 'string', format: 'email', example: 'amar@example.com'),
         new OA\Property(property: 'password', type: 'string', format: 'password', example: 'demo1234',
             description: 'Every sample account in pawfriends.sql has the password demo1234'),
+    ]
+)]
+#[OA\Schema(
+    schema: 'TokenUser',
+    description: 'The user as the token says: what AuthMiddleware reads from it',
+    properties: [
+        new OA\Property(property: 'id', type: 'integer', example: 3),
+        new OA\Property(property: 'email', type: 'string', format: 'email', example: 'amar@example.com'),
+        new OA\Property(property: 'role', type: 'string', enum: ['user', 'vet', 'admin'], example: 'user'),
     ]
 )]
 #[OA\Schema(
@@ -205,7 +218,8 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'name', type: 'string', minLength: 2, maxLength: 100, example: 'Selma Hodžić'),
         new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 255, example: 'admin@example.com'),
-        new OA\Property(property: 'role', type: 'string', enum: ['user', 'vet', 'admin'], example: 'admin'),
+        new OA\Property(property: 'role', type: 'string', enum: ['user', 'vet', 'admin'], example: 'admin',
+            description: "Only an admin changes roles; anyone else's is ignored. An admin can't change their own role (403)."),
         new OA\Property(property: 'phone', type: 'string', maxLength: 50, nullable: true, example: '+387 33 111 222'),
         new OA\Property(property: 'city', type: 'string', maxLength: 100, nullable: true, example: 'Sarajevo'),
     ]
@@ -226,11 +240,10 @@ use OpenApi\Attributes as OA;
 // ---------- Adoption applications (AdoptionApplicationService) ----------
 #[OA\Schema(
     schema: 'AdoptionApplicationInput',
-    description: 'Applying for a pet. The status is always pending at first.',
-    required: ['pet_id', 'user_id'],
+    description: 'Applying for a pet. The status is always pending at first. The applicant is the logged-in user (from the token); a user_id in the body is ignored.',
+    required: ['pet_id'],
     properties: [
         new OA\Property(property: 'pet_id', type: 'integer', example: 4, description: 'An existing pet that is not adopted'),
-        new OA\Property(property: 'user_id', type: 'integer', example: 7, description: "An existing account with the role 'user' (from the login token in M4)"),
         new OA\Property(property: 'message', type: 'string', maxLength: 1000, nullable: true,
             example: 'We have a garden and lots of time for walks.'),
     ]
@@ -238,11 +251,11 @@ use OpenApi\Attributes as OA;
 #[OA\Schema(
     schema: 'AdoptionApplicationReview',
     description: "The admin's decision. Approve: the pet becomes adopted and its other pending applications are rejected. "
-        . 'Reject: a pending pet with nobody else waiting becomes available.',
-    required: ['status', 'reviewed_by'],
+        . 'Reject: a pending pet with nobody else waiting becomes available. '
+        . 'The reviewer (reviewed_by) is the logged-in admin (from the token); a reviewed_by in the body is ignored.',
+    required: ['status'],
     properties: [
         new OA\Property(property: 'status', type: 'string', enum: ['approved', 'rejected'], example: 'approved'),
-        new OA\Property(property: 'reviewed_by', type: 'integer', example: 1, description: 'Must be an admin'),
     ]
 )]
 #[OA\Schema(
@@ -262,10 +275,10 @@ use OpenApi\Attributes as OA;
 // ---------- Vet records (VetRecordService) ----------
 #[OA\Schema(
     schema: 'VetRecordInput',
-    required: ['pet_id', 'vet_id', 'visit_date', 'reason'],
+    description: 'The vet (vet_id) is the logged-in vet (from the token); a vet_id in the body is ignored.',
+    required: ['pet_id', 'visit_date', 'reason'],
     properties: [
         new OA\Property(property: 'pet_id', type: 'integer', example: 1, description: 'Must be an existing pet'),
-        new OA\Property(property: 'vet_id', type: 'integer', example: 2, description: 'Must be a vet (from the login token in M4)'),
         new OA\Property(property: 'visit_date', type: 'string', format: 'date', example: '2026-08-14',
             description: "YYYY-MM-DD, not in the future and not before the pet's birth date"),
         new OA\Property(property: 'reason', type: 'string', maxLength: 150, example: 'Yearly check-up'),
@@ -279,16 +292,17 @@ use OpenApi\Attributes as OA;
     allOf: [new OA\Schema(ref: '#/components/schemas/VetRecordInput')],
     properties: [
         new OA\Property(property: 'id', type: 'integer', example: 1),
+        new OA\Property(property: 'vet_id', type: 'integer', example: 2, description: 'The vet who wrote it'),
     ]
 )]
 
 // ---------- Vaccinations (VaccinationService) ----------
 #[OA\Schema(
     schema: 'VaccinationInput',
-    required: ['pet_id', 'vet_id', 'vaccine_name', 'date_given'],
+    description: 'The vet (vet_id) is the logged-in vet (from the token); a vet_id in the body is ignored.',
+    required: ['pet_id', 'vaccine_name', 'date_given'],
     properties: [
         new OA\Property(property: 'pet_id', type: 'integer', example: 1, description: 'Must be an existing pet'),
-        new OA\Property(property: 'vet_id', type: 'integer', example: 2, description: 'Must be a vet (from the login token in M4)'),
         new OA\Property(property: 'vaccine_name', type: 'string', maxLength: 100, example: 'Rabies'),
         new OA\Property(property: 'date_given', type: 'string', format: 'date', example: '2026-08-14',
             description: "YYYY-MM-DD, not in the future and not before the pet's birth date"),
@@ -301,6 +315,7 @@ use OpenApi\Attributes as OA;
     allOf: [new OA\Schema(ref: '#/components/schemas/VaccinationInput')],
     properties: [
         new OA\Property(property: 'id', type: 'integer', example: 1),
+        new OA\Property(property: 'vet_id', type: 'integer', example: 2, description: 'The vet who gave it'),
     ]
 )]
 class OpenApiSpec
@@ -310,6 +325,7 @@ class OpenApiSpec
         path: '/',
         tags: ['status'],
         summary: 'Check that the API is running',
+        security: [],
         responses: [
             new OA\Response(response: 200, description: 'The API is running',
                 content: new OA\JsonContent(ref: '#/components/schemas/Status')),
@@ -334,5 +350,24 @@ class OpenApiSpec
     schema: new OA\Schema(type: 'integer', minimum: 1)
 )]
 class OpenApiParameters
+{
+}
+
+/*
+ * The two answers every protected endpoint can give, written once and used
+ * with new OA\Response(response: 401, ref: '#/components/responses/Unauthorized').
+ * They come from AuthMiddleware (401) and RoleMiddleware (403).
+ */
+#[OA\Response(
+    response: 'Unauthorized',
+    description: 'No token, or an invalid or expired one',
+    content: new OA\JsonContent(ref: '#/components/schemas/Error', example: ['error' => 'Missing authentication token.'])
+)]
+#[OA\Response(
+    response: 'Forbidden',
+    description: 'Logged in, but this role may not do it',
+    content: new OA\JsonContent(ref: '#/components/schemas/Error', example: ['error' => 'Only admin accounts can do this.'])
+)]
+class OpenApiResponses
 {
 }

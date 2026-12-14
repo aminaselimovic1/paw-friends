@@ -31,30 +31,61 @@ class VaccinationService extends BaseService
         return $this->vaccinationDao->getByPetId($petId);
     }
 
-    public function create(array $data): array
+    // $vetId is the logged-in vet from the token, never from the request body
+    public function create(array $data, int $vetId): array
     {
-        $vaccination = $this->validate($data);
+        $vaccination = $this->validate($data, $vetId);
         $created = $this->dao->insert($vaccination);
 
         return $this->dao->getById($created['id']);
     }
 
     // PUT replaces the whole vaccination, so it's validated like create().
+    // Only the vet who gave it (403 otherwise).
     // Returns null if the vaccination doesn't exist (the route answers 404).
-    public function update(int $id, array $data): ?array
+    public function update(int $id, array $data, int $vetId): ?array
     {
-        if ($this->getById($id) === null) {
+        $vaccination = $this->getById($id);
+
+        if ($vaccination === null) {
             return null;
         }
 
-        $vaccination = $this->validate($data);
+        $this->checkGivenBy($vaccination, $vetId);
+        $vaccination = $this->validate($data, $vetId);
         $this->dao->update($id, $vaccination);
 
         return $this->dao->getById($id);
     }
 
+    // DELETE: only the vet who gave it (403 otherwise). False if the
+    // vaccination doesn't exist (the route answers 404).
+    public function deleteOwn(int $id, int $vetId): bool
+    {
+        $vaccination = $this->getById($id);
+
+        if ($vaccination === null) {
+            return false;
+        }
+
+        $this->checkGivenBy($vaccination, $vetId);
+
+        return $this->delete($id);
+    }
+
+    // Rule: a vaccination belongs to the vet who gave it, so no other vet
+    // changes or deletes it
+    private function checkGivenBy(array $vaccination, int $vetId): void
+    {
+        if ($vaccination['vet_id'] !== $vetId) {
+            throw new ForbiddenException(
+                'Only the vet who gave this vaccination can change or delete it.'
+            );
+        }
+    }
+
     // Checks the input and builds a new array with only the allowed fields.
-    private function validate(array $data): array
+    private function validate(array $data, int $vetId): array
     {
         // Rule: the pet must exist (an unknown pet is invalid input, 400).
         $petId = $this->requiredId($data, 'pet_id');
@@ -66,9 +97,8 @@ class VaccinationService extends BaseService
             );
         }
 
-        // Rule: the vet must be a vet. In M4, vet_id will come from
-        // the login token, and a non-vet will get 403 before this.
-        $vetId = $this->requiredId($data, 'vet_id');
+        // Rule: the vet must be a vet. RoleMiddleware already answers 403
+        // to a non-vet; this stays for a token whose role has changed since.
         $vet = $this->userDao->getById($vetId);
 
         if ($vet === null) {

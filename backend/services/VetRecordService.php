@@ -27,27 +27,52 @@ class VetRecordService extends BaseService
         return $this->vetRecordDao->getByPetId($petId);
     }
 
-    public function create(array $data): array
+    // $vetId is the logged-in vet from the token, never from the request body
+    public function create(array $data, int $vetId): array
     {
-        $record = $this->validate($data);
+        $record = $this->validate($data, $vetId);
         $created = $this->dao->insert($record);
         return $this->dao->getById($created['id']);
     }
 
     // PUT replaces the whole record, so it's validated like create().
+    // Only the vet who wrote it (403 otherwise).
     // Returns null if the record doesn't exist (the route answers 404).
-    public function update(int $id, array $data): ?array
+    public function update(int $id, array $data, int $vetId): ?array
     {
-        if ($this->getById($id) === null) {
+        $record = $this->getById($id);
+        if ($record === null) {
             return null;
         }
-        $record = $this->validate($data);
+        $this->checkWrittenBy($record, $vetId);
+        $record = $this->validate($data, $vetId);
         $this->dao->update($id, $record);
         return $this->dao->getById($id);
     }
 
+    // DELETE: only the vet who wrote it (403 otherwise). False if the record
+    // doesn't exist (the route answers 404).
+    public function deleteOwn(int $id, int $vetId): bool
+    {
+        $record = $this->getById($id);
+        if ($record === null) {
+            return false;
+        }
+        $this->checkWrittenBy($record, $vetId);
+        return $this->delete($id);
+    }
+
+    // Rule: a visit's notes belong to the vet who wrote them, so no other
+    // vet changes or deletes them
+    private function checkWrittenBy(array $record, int $vetId): void
+    {
+        if ($record['vet_id'] !== $vetId) {
+            throw new ForbiddenException('Only the vet who wrote this record can change or delete it.');
+        }
+    }
+
     // Checks the input and builds a new array with only the allowed fields.
-    private function validate(array $data): array
+    private function validate(array $data, int $vetId): array
     {
         // Rule: the pet must exist (an unknown pet is invalid input, 400)
         $petId = $this->requiredId($data, 'pet_id');
@@ -56,9 +81,8 @@ class VetRecordService extends BaseService
             throw new InvalidArgumentException("Pet $petId doesn't exist.");
         }
 
-        // Rule: the vet must be a vet. In M4, vet_id will come from the login
-        // token, and a non-vet will get 403 before this.
-        $vetId = $this->requiredId($data, 'vet_id');
+        // Rule: the vet must be a vet. RoleMiddleware already answers 403 to a
+        // non-vet; this stays for a token whose role has changed since.
         $vet = $this->userDao->getById($vetId);
         if ($vet === null) {
             throw new InvalidArgumentException("User $vetId doesn't exist.");

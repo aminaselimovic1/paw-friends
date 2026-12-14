@@ -2,6 +2,7 @@
 require_once __DIR__ . '/Logger.php';
 require_once __DIR__ . '/../services/ExternalApiException.php';
 require_once __DIR__ . '/../services/UnauthorizedException.php';
+require_once __DIR__ . '/../services/ForbiddenException.php';
 
 // Error handling middleware (Reading 07): every exception thrown in a route,
 // a service, a DAO or a middleware ends up in handle() and becomes a JSON
@@ -24,12 +25,20 @@ class ErrorMiddleware
             Flight::jsonHalt(['error' => $e->getMessage()], 409);
             return;
         }
-        // not logged in: a wrong email or password (from the next step also a
-        // missing or invalid token). Every 401 goes to error.log, e.g.
+        // not logged in: a wrong email or password, or a missing, invalid or
+        // expired token (AuthMiddleware). Every 401 goes to error.log, e.g.
         // "POST /auth/login 401 user=- role=guest Invalid email or password."
         if ($e instanceof UnauthorizedException) {
             Logger::error(Logger::requestSummary(401) . ' ' . $e->getMessage());
             Flight::jsonHalt(['error' => $e->getMessage()], 401);
+            return;
+        }
+        // logged in, but not allowed: the wrong role (RoleMiddleware) or
+        // someone else's item (the services). Every 403 goes to error.log, e.g.
+        // "DELETE /shelters/1 403 user=3 role=user Only admin accounts can do this."
+        if ($e instanceof ForbiddenException) {
+            Logger::error(Logger::requestSummary(403) . ' ' . $e->getMessage());
+            Flight::jsonHalt(['error' => $e->getMessage()], 403);
             return;
         }
         // the external API (breed info) failed: BreedService already wrote the

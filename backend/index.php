@@ -30,6 +30,10 @@ Flight::register('authService', 'AuthService');
 // Middleware (Reading 07), registered once here and used by every request
 require_once __DIR__ . '/middleware/RequestLogMiddleware.php';
 require_once __DIR__ . '/middleware/ErrorMiddleware.php';
+// The token and role checks aren't registered here: each routes file puts its
+// protected routes in Flight::group(..., [new AuthMiddleware(), new RoleMiddleware([...])]).
+require_once __DIR__ . '/middleware/AuthMiddleware.php';
+require_once __DIR__ . '/middleware/RoleMiddleware.php';
 
 // Request logging: one line in logs/info.log for every request. before('start')
 // runs before Flight looks for a route, so 404 and 405 are logged too.

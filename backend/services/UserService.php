@@ -39,6 +39,13 @@ class UserService extends BaseService
         return $user === null ? null : $this->withoutPassword($user);
     }
 
+    // GET /users/{id}: your own account, or any account for an admin (403)
+    public function getAccount(int $id, array $currentUser): ?array
+    {
+        $this->checkOwnerOrAdmin($id, $currentUser);
+        return $this->getById($id);
+    }
+
     public function create(array $data): array
     {
         $user = $this->validate($data);
@@ -56,11 +63,19 @@ class UserService extends BaseService
     // needs the current one (the profile form asks for it), so it comes with
     // login in M4. "password" in the body is ignored (not in the allow-list).
     // Returns null if the user doesn't exist (the route answers 404).
-    public function update(int $id, array $data): ?array
+    // $currentUser (from the token): your own account, or any account for an
+    // admin (403). Only an admin changes roles: anyone else's "role" is
+    // ignored, so nobody can make themselves an admin. An admin can't change
+    // their own role either, or the last admin could lock everyone out (403).
+    public function update(int $id, array $data, array $currentUser): ?array
     {
+        $this->checkOwnerOrAdmin($id, $currentUser);
         $current = $this->getById($id);
         if ($current === null) {
             return null;
+        }
+        if ($currentUser['role'] !== 'admin') {
+            unset($data['role']); // then the stored role is kept (below)
         }
         $user = $this->validate($data);
         foreach (self::KEPT_IF_NOT_SENT as $field) {
@@ -68,9 +83,22 @@ class UserService extends BaseService
                 $user[$field] = $current[$field];
             }
         }
+        if ($id === $currentUser['id'] && $user['role'] !== $current['role']) {
+            throw new ForbiddenException("You can't change your own role.");
+        }
         $this->checkEmailIsFree($user['email'], $id);
         $this->dao->update($id, $user);
         return $this->getById($id);
+    }
+
+    // DELETE /users/{id} (admins only): never your own account (403), or the
+    // last admin could lock everyone out. The other rules are in delete().
+    public function deleteAccount(int $id, array $currentUser): bool
+    {
+        if ($id === $currentUser['id']) {
+            throw new ForbiddenException("You can't delete your own account.");
+        }
+        return $this->delete($id);
     }
 
     // A user that other rows point to can't be deleted: their applications,

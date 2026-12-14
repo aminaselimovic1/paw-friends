@@ -5,7 +5,7 @@ use OpenApi\Attributes as OA;
  * OpenAPI documentation of routes/AuthRoutes.php.
  * swagger-php reads the #[OA\...] attributes; the methods are empty, they only
  * carry the documentation. Keep it in sync with the routes: one method per route.
- * security: [] marks both routes as public: nobody has a token before logging in.
+ * security: [] marks register and login as public: nobody has a token before logging in.
  */
 class AuthPaths
 {
@@ -45,4 +45,18 @@ class AuthPaths
         ]
     )]
     public function postLogin() {}
+
+    // No security: [] here: this one needs the token (the global security)
+    #[OA\Get(
+        path: '/auth/me',
+        tags: ['auth'],
+        summary: 'Who the token belongs to',
+        description: 'Logged in (any role). Answers the user that AuthMiddleware read from the token.',
+        responses: [
+            new OA\Response(response: 200, description: 'The user from the token',
+                content: new OA\JsonContent(ref: '#/components/schemas/TokenUser')),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ]
+    )]
+    public function getMe() {}
 }
