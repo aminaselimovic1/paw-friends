@@ -25,41 +25,21 @@ Flight::register('vetRecordService', 'VetRecordService');
 Flight::register('vaccinationService', 'VaccinationService');
 Flight::register('breedService', 'BreedService');
 
-// Errors are handled in one place (Reading 05). Every exception thrown in a
-// route or a service ends up here and becomes a JSON answer.
-// jsonHalt(), not json(): after an exception Flight no longer sends the
-// response by itself, so json() would answer 200 with an empty body.
-Flight::map('error', function (Throwable $e) {
-    // invalid input, e.g. a missing name (the message is safe to show)
-    if ($e instanceof InvalidArgumentException) {
-        Flight::jsonHalt(['error' => $e->getMessage()], 400);
-        return;
-    }
-    // a broken business rule, e.g. the email is already taken
-    if ($e instanceof DomainException) {
-        Flight::jsonHalt(['error' => $e->getMessage()], 409);
-        return;
-    }
-    // the external API (breed info) failed: BreedService already wrote the
-    // details to the error log, and the message is a friendly one
-    if ($e instanceof ExternalApiException) {
-        Flight::jsonHalt(['error' => $e->getMessage()], 503);
-        return;
-    }
-    // anything else: the details go to the server log, never to the client
-    error_log(get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
-    Flight::jsonHalt(['error' => 'Something went wrong on the server'], 500);
-});
+// Middleware (Reading 07), registered once here and used by every request
+require_once __DIR__ . '/middleware/RequestLogMiddleware.php';
+require_once __DIR__ . '/middleware/ErrorMiddleware.php';
 
-// A URL that matches no route
-Flight::map('notFound', function () {
-    Flight::json(['error' => 'Route not found'], 404);
-});
+// Request logging: one line in logs/info.log for every request. before('start')
+// runs before Flight looks for a route, so 404 and 405 are logged too.
+Flight::before('start', [new RequestLogMiddleware(), 'before']);
 
-// The URL exists, but not with this method (e.g. POST on a GET-only route)
-Flight::map('methodNotFound', function () {
-    Flight::json(['error' => 'Method not allowed'], 405);
-});
+// Errors are handled in one place: every exception thrown in a route, a
+// service or a DAO goes to ErrorMiddleware::handle() and becomes a JSON answer
+// (400, 409, 503 or 500); the details of a 500 go to logs/error.log.
+$errorHandler = new ErrorMiddleware();
+Flight::map('error', [$errorHandler, 'handle']);
+Flight::map('notFound', [$errorHandler, 'notFound']);           // a URL that matches no route
+Flight::map('methodNotFound', [$errorHandler, 'methodNotFound']); // e.g. POST on a GET-only route
 
 // Test route: shows that the API is running and answers with JSON
 Flight::route('GET /', function () {
