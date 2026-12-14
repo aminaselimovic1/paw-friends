@@ -13,4 +13,11 @@ class Config
     // https://thedogapi.com and https://thecatapi.com and paste them here.
     public static function DOG_API_KEY(): string { return 'your-dog-api-key'; }
     public static function CAT_API_KEY(): string { return 'your-cat-api-key'; }
+
+    // Login tokens (JWT): the secret signs every token, so anyone who knows it
+    // could make a valid token for any user. Use a long random value (HS256
+    // needs at least 32 characters) and never commit it. To make one:
+    //   php -r "echo bin2hex(random_bytes(32));"
+    public static function JWT_SECRET(): string { return 'change-me-to-a-long-random-string-of-at-least-32-characters'; }
+    public static function JWT_EXPIRATION(): int { return 60 * 60 * 24; } // 24 hours, in seconds
 }

@@ -17,6 +17,7 @@ require_once __DIR__ . '/services/AdoptionApplicationService.php';
 require_once __DIR__ . '/services/VetRecordService.php';
 require_once __DIR__ . '/services/VaccinationService.php';
 require_once __DIR__ . '/services/BreedService.php';
+require_once __DIR__ . '/services/AuthService.php';
 Flight::register('shelterService', 'ShelterService');
 Flight::register('petService', 'PetService');
 Flight::register('userService', 'UserService');
@@ -24,6 +25,7 @@ Flight::register('adoptionApplicationService', 'AdoptionApplicationService');
 Flight::register('vetRecordService', 'VetRecordService');
 Flight::register('vaccinationService', 'VaccinationService');
 Flight::register('breedService', 'BreedService');
+Flight::register('authService', 'AuthService');
 
 // Middleware (Reading 07), registered once here and used by every request
 require_once __DIR__ . '/middleware/RequestLogMiddleware.php';
@@ -53,5 +55,6 @@ require_once __DIR__ . '/routes/UserRoutes.php';
 require_once __DIR__ . '/routes/AdoptionApplicationRoutes.php';
 require_once __DIR__ . '/routes/VetRecordRoutes.php';
 require_once __DIR__ . '/routes/VaccinationRoutes.php';
+require_once __DIR__ . '/routes/AuthRoutes.php';
 
 Flight::start();

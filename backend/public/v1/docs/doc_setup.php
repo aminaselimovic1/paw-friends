@@ -15,14 +15,26 @@ use OpenApi\Attributes as OA;
     title: 'PawFriends API',
     version: '1.0',
     description: 'REST API of PawFriends: pet adoption and veterinary records (IT 2001 Web Programming).'
-        . "\n\nErrors always come as JSON `{\"error\": \"...\"}`: **400** invalid input, **404** not found, "
+        . "\n\nErrors always come as JSON `{\"error\": \"...\"}`: **400** invalid input, "
+        . '**401** wrong email or password, **404** not found, '
         . '**405** the URL exists but not with this method, '
         . '**409** the request breaks a business rule (e.g. the email is taken, the pet is adopted), '
         . '**503** the external breed API is unavailable, **500** an unexpected server error '
         . '(the details are only in the server log).'
-        . "\n\nLogin with JWT and role checks (401/403) come in Milestone 4."
+        . "\n\n**Login:** POST /auth/register and POST /auth/login answer with a JWT that is valid for 24 hours. "
+        . 'The other endpoints start asking for it, with role checks (401/403), in the next part of Milestone 4.'
 )]
 #[OA\Server(url: API_BASE_URL, description: 'This server')]
+// The login token (Reading 07). Swagger UI shows an Authorize button for it:
+// paste the token there once, without the word Bearer.
+#[OA\SecurityScheme(
+    securityScheme: 'bearerAuth',
+    type: 'http',
+    scheme: 'bearer',
+    bearerFormat: 'JWT',
+    description: 'The token from POST /auth/login or POST /auth/register, without the word Bearer'
+)]
+#[OA\Tag(name: 'auth', description: 'Register and log in; both answer with a JWT login token')]
 #[OA\Tag(name: 'shelters', description: 'Animal shelters; one shelter has many pets')]
 #[OA\Tag(name: 'pets', description: 'Dogs and cats; each pet belongs to one shelter')]
 #[OA\Tag(name: 'breed info', description: 'The external API: breed information from TheDogAPI / TheCatAPI')]
@@ -49,6 +61,41 @@ use OpenApi\Attributes as OA;
     schema: 'Status',
     properties: [
         new OA\Property(property: 'message', type: 'string', example: 'PawFriends API is running'),
+    ]
+)]
+
+// ---------- Register and login (AuthService) ----------
+#[OA\Schema(
+    schema: 'RegisterInput',
+    description: "The register form. The role is always 'user': a role in the body is ignored.",
+    required: ['name', 'email', 'password'],
+    properties: [
+        new OA\Property(property: 'name', type: 'string', minLength: 2, maxLength: 100, example: 'Amra Hasić'),
+        new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 255, example: 'amra@example.com',
+            description: 'Must not be used by another account (any upper/lower case)'),
+        new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8, maxLength: 72, example: 'demo1234',
+            description: 'At least 8 characters, not only spaces, at most 72 bytes (a letter like č counts as 2). Stored only as a hash; never returned.'),
+        new OA\Property(property: 'phone', type: 'string', maxLength: 50, nullable: true, example: '+387 61 123 456'),
+        new OA\Property(property: 'city', type: 'string', maxLength: 100, nullable: true, example: 'Sarajevo'),
+    ]
+)]
+#[OA\Schema(
+    schema: 'LoginInput',
+    required: ['email', 'password'],
+    properties: [
+        new OA\Property(property: 'email', type: 'string', format: 'email', example: 'amar@example.com'),
+        new OA\Property(property: 'password', type: 'string', format: 'password', example: 'demo1234',
+            description: 'Every sample account in pawfriends.sql has the password demo1234'),
+    ]
+)]
+#[OA\Schema(
+    schema: 'AuthResponse',
+    description: 'The logged-in user and their token. Send the token back as the header Authorization: Bearer <token>.',
+    properties: [
+        new OA\Property(property: 'user', ref: '#/components/schemas/User'),
+        new OA\Property(property: 'token', type: 'string',
+            example: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjp7ImlkIjozLCJlbWFpbCI6ImFtYXJAZXhhbXBsZS5jb20iLCJyb2xlIjoidXNlciJ9LCJpYXQiOjE3OTcyNjAwMDAsImV4cCI6MTc5NzM0NjQwMH0.signature',
+            description: 'A JWT (header.payload.signature). The payload holds user {id, email, role}, iat and exp; it is signed with HS256, not encrypted.'),
     ]
 )]
 

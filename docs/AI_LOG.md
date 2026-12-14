@@ -250,3 +250,11 @@
   What was wrong: the reviewer agent wrote, from memory and without checking, that the real breed APIs answer an unknown breed id with 200 and an empty object (or 400), so BreedService would answer 503 instead of "breed": null. It also said the breed id and life span in the Swagger schema had a different format than the real answers.
   How it was noticed: Claude Code had tested the real APIs earlier. Both answer 404 for an unknown id, our API returned "breed": null for the id 99999, and the real answers have "id": "149" and "life_span": "10-12".
   How it was fixed: nothing needed to change; I didn't apply the suggested fix.
+
+## Milestone 4
+
+### Tools and tasks
+- Claude Code (VS Code extension, agent mode, model Claude Opus 5.5): built register and login with JWT, following Reading 07.
+  Prompt: "(…) Let's work on authentication: install firebase/php-jwt, add JWT_SECRET to config.php (with a random value, not committed) and a placeholder to config.example.php. Then build AuthService and AuthRoutes (POST /auth/register, POST /auth/login) with the login and register log lines. The OpenAPI docs and the "Bearer token" security scheme are part of the same step."
+  It installed firebase/php-jwt 7 with XAMPP's PHP, added a random secret to my config.php without showing it in the chat, and wrote AuthService and the two routes: register always gives the role user, login answers 401 with the same message for a wrong email and a wrong password, and both return the user with a token that is valid for 24 hours. It documented both routes in Swagger with the Bearer token scheme and tested everything on a temporary copy of the database.
+  I kept it as generated.

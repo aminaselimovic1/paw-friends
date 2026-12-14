@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/Logger.php';
 require_once __DIR__ . '/../services/ExternalApiException.php';
+require_once __DIR__ . '/../services/UnauthorizedException.php';
 
 // Error handling middleware (Reading 07): every exception thrown in a route,
 // a service, a DAO or a middleware ends up in handle() and becomes a JSON
@@ -21,6 +22,14 @@ class ErrorMiddleware
         // a broken business rule, e.g. the email is already taken
         if ($e instanceof DomainException) {
             Flight::jsonHalt(['error' => $e->getMessage()], 409);
+            return;
+        }
+        // not logged in: a wrong email or password (from the next step also a
+        // missing or invalid token). Every 401 goes to error.log, e.g.
+        // "POST /auth/login 401 user=- role=guest Invalid email or password."
+        if ($e instanceof UnauthorizedException) {
+            Logger::error(Logger::requestSummary(401) . ' ' . $e->getMessage());
+            Flight::jsonHalt(['error' => $e->getMessage()], 401);
             return;
         }
         // the external API (breed info) failed: BreedService already wrote the
