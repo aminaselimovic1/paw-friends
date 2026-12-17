@@ -31,6 +31,17 @@ Flight::group('', function () {
         Flight::json($user);
     });
 
+    // PUT /users/1/password        change the password: {current_password, new_password};
+    //                              only your own, also for an admin (403)
+    Flight::route('PUT /users/@id:[0-9]+/password', function ($id) {
+        $data = Flight::request()->data->getData();
+        if (!Flight::userService()->changePassword((int) $id, $data, Flight::get('user'))) {
+            Flight::json(['error' => 'User not found'], 404);
+            return;
+        }
+        Flight::json(['message' => 'Password changed']);
+    });
+
 }, [new AuthMiddleware()]);
 
 // ---------- Admins only ----------

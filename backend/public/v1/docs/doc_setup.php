@@ -225,6 +225,16 @@ use OpenApi\Attributes as OA;
     ]
 )]
 #[OA\Schema(
+    schema: 'PasswordChange',
+    required: ['current_password', 'new_password'],
+    properties: [
+        new OA\Property(property: 'current_password', type: 'string', format: 'password', example: 'demo1234',
+            description: 'Checked against the stored hash'),
+        new OA\Property(property: 'new_password', type: 'string', format: 'password', minLength: 8, maxLength: 72, example: 'new-password-123',
+            description: 'The same rules as a new account: at least 8 characters, not only spaces, at most 72 bytes'),
+    ]
+)]
+#[OA\Schema(
     schema: 'User',
     description: 'An account as the API returns it: never with the password or its hash',
     properties: [
@@ -293,6 +303,7 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'id', type: 'integer', example: 1),
         new OA\Property(property: 'vet_id', type: 'integer', example: 2, description: 'The vet who wrote it'),
+        new OA\Property(property: 'vet_name', type: 'string', example: 'Emina Mehić', description: "The vet's name, from the users table"),
     ]
 )]
 
@@ -316,6 +327,7 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'id', type: 'integer', example: 1),
         new OA\Property(property: 'vet_id', type: 'integer', example: 2, description: 'The vet who gave it'),
+        new OA\Property(property: 'vet_name', type: 'string', example: 'Emina Mehić', description: "The vet's name, from the users table"),
     ]
 )]
 class OpenApiSpec
