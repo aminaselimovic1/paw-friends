@@ -255,6 +255,23 @@
 
 ### Tools and tasks
 - Claude Code (VS Code extension, agent mode, model Claude Opus 5.5): built register and login with JWT, following Reading 07.
-  Prompt: "(…) Let's work on authentication: install firebase/php-jwt, add JWT_SECRET to config.php (with a random value, not committed) and a placeholder to config.example.php. Then build AuthService and AuthRoutes (POST /auth/register, POST /auth/login) with the login and register log lines. The OpenAPI docs and the "Bearer token" security scheme are part of the same step."
+  Prompt: "Changes committed. Let's work on authentication: install firebase/php-jwt, add JWT_SECRET to config.php (with a random value, not committed) and a placeholder to config.example.php. Then build AuthService and AuthRoutes (POST /auth/register, POST /auth/login) with the login and register log lines. The OpenAPI docs and the "Bearer token" security scheme are part of the same step."
   It installed firebase/php-jwt 7 with XAMPP's PHP, added a random secret to my config.php without showing it in the chat, and wrote AuthService and the two routes: register always gives the role user, login answers 401 with the same message for a wrong email and a wrong password, and both return the user with a token that is valid for 24 hours. It documented both routes in Swagger with the Bearer token scheme and tested everything on a temporary copy of the database.
   I kept it as generated.
+
+- Claude Code (VS Code extension, agent mode, model Claude Opus 5.5): protected the API with JWT and role middleware, following Reading 07.
+  Prompt: "Changes committed, start step 3.
+  New middleware: AuthMiddleware and RoleMiddleware, plus a new ForbiddenException (403).
+  .htaccess: the 2 lines that pass the token header through to PHP.
+  Routes: every routes file gets the groups from the table, and GET /auth/me is added.
+  Ids and ownership: user_id, vet_id and reviewed_by come from the token. The "your own account" and "the vet who wrote it" checks go in the services.
+  Docs: Swagger shows which routes need the token, with 401 and 403 on the protected ones.
+  Tests: guest, user, vet and admin against every route."
+  Before this step I had asked it for a table of who may use each of the 40 routes. I approved the table and decided that only the vet who wrote a vet record or vaccination may change it, and that vets and admins see all of them. It then wrote AuthMiddleware and RoleMiddleware, put each routes file's protected routes in a group, took the user, vet and reviewer ids from the token instead of the request body, added the ownership checks in the services and documented 401/403 in Swagger. It tested every role on every route (191 checks) on a temporary copy of the database and found that on XAMPP the two Authorization lines in .htaccess are needed, or a valid token gets 401.
+  I kept it as generated.
+
+### Where the AI was wrong
+- Logged-in users were logged as guests on public routes (logging).
+  What was wrong: the Logger that Claude Code wrote took the user from Flight::get('user'), which only AuthMiddleware sets. Public routes such as GET /pets don't run AuthMiddleware, so a logged-in user's requests to them were written as "user=- role=guest", although the page sends the token with every request. Reading 07 says every request line has the user and role. Claude Code's earlier tests didn't catch it.
+  How it was noticed: Claude Code noticed it in the full log test, when it logged in through the real frontend and compared the log lines with the page's requests.
+  How it was fixed: I chose to fix it. Claude Code moved the token check into one method, AuthMiddleware::getUserFromToken(), which the Logger also uses on public routes. A missing, expired or invalid token there is still just a guest, so public pages keep working. It retested every kind of token on public and protected routes and ran the whole log test again.

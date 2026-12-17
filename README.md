@@ -4,7 +4,7 @@ PawFriends is a pet adoption and veterinary record system. Shelters list their p
 
 Course project for IT 2001 Web Programming (IBU).
 
-> **Current state: Milestone 3.** The backend is a REST API (FlightPHP) with a service for each entity, CRUD routes for all six entities, the breed info from TheDogAPI / TheCatAPI, and OpenAPI documentation with a Swagger page. The frontend is still a static single-page application with sample data. Connecting the frontend to the API, with JWT login and role checks, comes in Milestone 4.
+> **Current state: Milestone 4.** The frontend is a single-page application connected to the REST API (FlightPHP): every page loads its data from the API, and every form saves through it. Login and registration use JWT, middleware checks the token and the role on every protected route, and every request is written to a log file. The backend has a service for each entity, the breed info from TheDogAPI / TheCatAPI, and OpenAPI documentation with a Swagger page. Deployment comes in Milestone 5.
 
 ## Roles
 
@@ -34,13 +34,13 @@ See [docs/ERD.md](docs/ERD.md) for the relationships between these tables.
 The pet details page shows breed information (temperament, life span, origin, photo) from [TheDogAPI](https://thedogapi.com) for dogs or [TheCatAPI](https://thecatapi.com) for cats. The pet's species decides which API is called, and the pet's `breed_api_id` says which breed.
 
 - **Backend (done in Milestone 3):** `GET /pets/{id}/breed-info`, in `backend/services/BreedService.php`. It calls the API with a timeout (5 seconds) and the API key from `config.php`. If the API is unavailable, the endpoint answers `503` with a friendly message, the details are written to the error log, and the rest of the app keeps working. A pet without breed info (e.g. a mixed breed) gets `"breed": null`.
-- **Frontend (Milestone 4):** the "About the breed" card on the pet details page will show this data. Until then it shows a placeholder.
+- **Frontend (done in Milestone 4):** the "About the breed" card on the pet details page shows this data. If the API is unavailable, the card shows the friendly message instead.
 
 ## Technology stack
 
 - **Frontend:** HTML, CSS, JavaScript, jQuery, Bootstrap 5, Bootstrap Icons, Leaflet with OpenStreetMap (the map on shelter details)
 - **Backend:** PHP 8.2+, PDO and MySQL; FlightPHP 3 for the REST API, installed with Composer
-- **Authentication (from Milestone 4):** JWT
+- **Authentication:** JWT with [firebase/php-jwt](https://github.com/firebase/php-jwt) (tokens signed with HS256, valid for 24 hours); passwords are stored with `password_hash()`
 - **API documentation:** OpenAPI 3.0, written with swagger-php (PHP 8 attributes) and shown with Swagger UI
 - **Local server:** XAMPP
 
@@ -53,22 +53,26 @@ paw-friends/
 │   ├── AI_LOG.md      how AI was used in each milestone
 │   └── ERD.md         the database design (Entity-Relationship Diagram)
 ├── backend/
-│   ├── index.php      the API's entry point: services, error handling, routes
-│   ├── .htaccess      sends every API request to index.php
-│   ├── composer.json  the libraries (FlightPHP, swagger-php); composer.lock has the exact versions
+│   ├── index.php      the API's entry point: services, middleware, error handling, routes
+│   ├── .htaccess      sends every API request to index.php and passes the Authorization header to PHP
+│   ├── composer.json  the libraries (FlightPHP, swagger-php, firebase/php-jwt); composer.lock has the exact versions
 │   ├── vendor/        the installed libraries (not in Git; created by composer install)
-│   ├── routes/        one routes file per resource, e.g. PetRoutes.php
-│   ├── services/      BaseService.php, one service per entity, BreedService.php (the external API)
+│   ├── routes/        one routes file per resource, e.g. PetRoutes.php, AuthRoutes.php
+│   ├── services/      BaseService.php, one service per entity, AuthService.php (register, login, tokens),
+│   │                  BreedService.php (the external API) and the exceptions that become 401, 403 and 503
+│   ├── middleware/    AuthMiddleware (the token), RoleMiddleware (the role), RequestLogMiddleware,
+│   │                  ErrorMiddleware (exceptions → JSON answers) and Logger
 │   ├── dao/           Database.php (the connection), BaseDao.php and one DAO per table
 │   ├── public/v1/docs/  the OpenAPI documentation and the Swagger page
 │   ├── database/      pawfriends.sql: the tables and the sample data
 │   ├── config/        config.example.php, the template for config.php
-│   ├── middleware/    (from Milestone 4)
-│   ├── logs/          (from Milestone 4)
+│   ├── logs/          info.log and error.log (not in Git; see Logs below)
 │   └── test-dao.php   a manual test of the DAOs
 └── frontend/
     ├── index.html     the SPA shell: navbar, footer, and <main> where views load
     ├── css/           style.css
+    ├── utils/         api.js: the shared AJAX helper that sends the login token
+    ├── services/      one file per entity that calls the API, e.g. pet-service.js
     ├── js/            router, role handling, and one script per page
     ├── views/         one HTML file per page
     └── assets/        images
@@ -114,8 +118,16 @@ paw-friends/
 
    The database values are XAMPP's defaults (user `root`, no password). Change them in `config.php` if your MySQL is set up differently.
 
-   **API keys for the breed info:** get a free key at [thedogapi.com](https://thedogapi.com) and one at [thecatapi.com](https://thecatapi.com), and put them in `DOG_API_KEY()` and `CAT_API_KEY()` in `config.php`. `config.php` is never committed, because it holds the real credentials and keys.
-5. **Install the backend libraries** (FlightPHP and swagger-php) with Composer, from the `paw-friends` project folder:
+   **API keys for the breed info:** get a free key at [thedogapi.com](https://thedogapi.com) and one at [thecatapi.com](https://thecatapi.com), and put them in `DOG_API_KEY()` and `CAT_API_KEY()` in `config.php`.
+
+   **The JWT secret:** replace the placeholder in `JWT_SECRET()` with a long random value (at least 32 characters). It signs every login token, so anyone who knows it could make a token for any account. To make one:
+
+   ```bash
+   php -r "echo bin2hex(random_bytes(32));"
+   ```
+
+   `JWT_EXPIRATION()` is how long a token is valid, in seconds (24 hours). `config.php` is never committed, because it holds the real credentials, keys and the secret.
+5. **Install the backend libraries** (FlightPHP, swagger-php and firebase/php-jwt) with Composer, from the `paw-friends` project folder:
 
    ```bash
    cd backend
@@ -124,9 +136,16 @@ paw-friends/
    ```
 
    This creates `backend/vendor/` with the exact versions from `composer.lock`. Composer must run with PHP 8.2 or newer. If your terminal's `php -v` shows a different PHP than XAMPP's, run Composer with XAMPP's PHP, e.g. on macOS: `/Applications/XAMPP/bin/php $(which composer) install`.
-6. **Optional: check the database connection.** Run the DAO test script from the project folder: `/Applications/XAMPP/bin/php backend/test-dao.php` (on Windows: `C:\xampp\php\php.exe backend\test-dao.php`). It prints shelters, pets and a user from the database, then adds, changes and deletes a test shelter.
-7. Open the frontend in a browser: <http://localhost/paw-friends/frontend/>
-8. Open the API documentation: <http://localhost/paw-friends/backend/public/v1/docs/> (see [REST API](#rest-api) below).
+6. **macOS and Linux: let Apache write the logs.** Apache runs as another user (on macOS XAMPP: `daemon`), so it needs write access to the logs folder:
+
+   ```bash
+   chmod a+w backend/logs
+   ```
+
+   Without it the app still works, but the log lines go to PHP's own error log instead of `backend/logs/`. On Windows this step isn't needed.
+7. **Optional: check the database connection.** Run the DAO test script from the project folder: `/Applications/XAMPP/bin/php backend/test-dao.php` (on Windows: `C:\xampp\php\php.exe backend\test-dao.php`). It prints shelters, pets and a user from the database, then adds, changes and deletes a test shelter.
+8. Open the frontend in a browser: <http://localhost/paw-friends/frontend/> and log in with one of the [test accounts](#test-accounts).
+9. Open the API documentation: <http://localhost/paw-friends/backend/public/v1/docs/> (see [REST API](#rest-api) below).
 
 The app must be opened through Apache (`http://localhost/...`), not by double-clicking `index.html`. The router loads each view with an AJAX request, and browsers block those requests for files opened from disk.
 
@@ -138,33 +157,47 @@ The app must be opened through Apache (`http://localhost/...`), not by double-cl
 
 | Resource | Endpoints |
 |---|---|
+| Authentication | `POST /auth/register` (always creates a `user` account), `POST /auth/login`, `GET /auth/me` (the logged-in account) |
 | Shelters | `GET`/`POST /shelters`, `GET`/`PUT`/`DELETE /shelters/{id}`, `GET /shelters/{id}/pets` |
 | Pets | `GET`/`POST /pets`, `GET`/`PUT`/`DELETE /pets/{id}`, `GET /pets/{id}/breed-info` (the external API) |
-| Users | `GET`/`POST /users`, `GET`/`PUT`/`DELETE /users/{id}` (the password is stored only as a hash and never returned) |
+| Users | `GET`/`POST /users`, `GET`/`PUT`/`DELETE /users/{id}`, `PUT /users/{id}/password` (your own password; the current one is required). The password is stored only as a hash and never returned. |
 | Adoption applications | `GET`/`POST /adoption-applications`, `GET`/`PUT`/`DELETE /adoption-applications/{id}` (`PUT` is the admin's review: approve or reject), `GET /users/{id}/adoption-applications`, `GET /pets/{id}/adoption-applications` |
 | Vet records | `GET`/`POST /vet-records`, `GET`/`PUT`/`DELETE /vet-records/{id}`, `GET /pets/{id}/vet-records` |
 | Vaccinations | `GET`/`POST /vaccinations`, `GET`/`PUT`/`DELETE /vaccinations/{id}`, `GET /pets/{id}/vaccinations` |
 
-**Answers:** `200` OK, `201` created, `400` invalid input, `404` not found, `405` the URL exists but not with this method (e.g. `PATCH`), `409` the request breaks a business rule (for example: the email is already used, the pet is already adopted, a shelter that still has pets can't be deleted), `503` the breed API is unavailable, `500` an unexpected server error. Errors always come as `{"error": "..."}`, without technical details.
+**Answers:** `200` OK, `201` created, `400` invalid input, `401` not logged in (no token, or an invalid or expired one; also a wrong email or password at login), `403` logged in but not allowed (the wrong role, or someone else's item), `404` not found, `405` the URL exists but not with this method (e.g. `PATCH`), `409` the request breaks a business rule (for example: the email is already used, the pet is already adopted, a shelter that still has pets can't be deleted), `503` the breed API is unavailable, `500` an unexpected server error. Errors always come as `{"error": "..."}`, without technical details.
 
-In Milestone 3 every endpoint is open. Login with JWT, and the role checks (`401`/`403`) that decide who may call what, come in Milestone 4.
+### Login and who may call what
 
-## Trying the frontend demo
+Login and register answer with the account and a **token** (JWT). Every protected request sends it in the header `Authorization: Bearer <token>`. The frontend keeps the token in `localStorage` and sends it automatically.
 
-The frontend isn't connected to the backend yet (that comes in Milestone 4), so the demo works like this:
+| Who | What they may do |
+|---|---|
+| **Everyone** (no token) | register, log in, see pets, pet details, breed info, shelters and a shelter's pets |
+| **Any logged-in account** | see a pet's health history (vet records and vaccinations), `GET /auth/me`, see and edit their own account, change their own password |
+| **User** | apply to adopt (the applicant comes from the token), see their own applications |
+| **Vet** | add vet records and vaccinations (the vet comes from the token); edit or delete only the ones they wrote; see all of them |
+| **Admin** | add, edit and delete pets, shelters and users; see and review all applications; see all health records. An admin can't delete their own account or change their own role. |
 
-- **Switching roles:** the **"Demo: view as"** menu at the top of the page switches between Guest, User, Vet and Admin. The navbar and the pages change to match the role.
-- **Logging in:** the login page lists demo accounts. The email decides the role; the password isn't checked yet.
+The ids of the applicant, the vet and the reviewer always come from the token, never from the request body.
 
-  | Role | Email |
-  |---|---|
-  | User | `lejla@example.com` |
-  | Vet | `emina.vet@example.com` |
-  | Admin | `admin@example.com` |
+**Trying the protected endpoints in Swagger:** call `POST /auth/login` with a [test account](#test-accounts) ("Try it out"), copy the `token` from the answer, click **Authorize** at the top of the page and paste the token (without "Bearer"). Swagger then sends it with every request. The lock icon marks the endpoints that need a token.
 
-  In the database, every sample account has the password `demo1234`, stored only as a hash. It will be checked at login from Milestone 4.
+## Test accounts
 
-- **Sample data:** pets, shelters, applications and health records are sample data in the JavaScript files. Changes (for example approving an application or adding a pet) last until the page is reloaded. Only the chosen role is remembered.
+Every sample account has the password **`demo1234`** (stored only as a hash).
+
+| Role | Name | Email |
+|---|---|---|
+| Admin | Selma Hodžić | `admin@example.com` |
+| Vet | Emina Mehić | `emina.vet@example.com` |
+| Vet | Adnan Begić | `adnan.vet@example.com` |
+| User | Amar Hadžić | `amar@example.com` |
+| User | Lejla Kovač | `lejla@example.com` |
+
+The other sample users (`sara@`, `tarik@`, `ivana@example.com`) have the same password. Register creates a new `user` account and logs it in. Vet and admin accounts are created by an admin on the "Manage users" page.
+
+All data comes from the database, so changes (an application, a new pet, an approval) are saved. Importing `pawfriends.sql` again resets the data.
 
 ### Pages and who can open them
 
@@ -183,7 +216,26 @@ The frontend isn't connected to the backend yet (that comes in Milestone 4), so 
 | Admin dashboard | `#admin-dashboard` | admin |
 | Manage pets, shelters, users, applications | `#manage-pets`, `#manage-shelters`, `#manage-users`, `#manage-applications` | admin |
 
-Opening a page your role can't see sends guests to the login page and everyone else to the home page. Any unknown address shows the "Page not found" view. All pages are responsive and work on phones.
+Opening a page your role can't see sends guests to the login page (and back to that page after logging in) and everyone else to the home page. When the token expires (after 24 hours) you are a guest again; if a request was sent with it, the backend answers 401 and the app opens the login page. Any unknown address shows the "Page not found" view. All pages are responsive and work on phones.
+
+Hiding pages and buttons is only for convenience: the backend checks the token and the role on every request.
+
+## Logs
+
+The backend writes one line per entry into `backend/logs/` (the files are not in Git):
+
+- **`info.log`:** every request with its status, the user and role from the token (also on public routes; `user=- role=guest` without a valid token), and the time it took; logins, registrations, password changes; every call to the breed APIs.
+- **`error.log`:** failed logins and password changes, every `401` and `403` with its reason, breed API failures, and the details of every `500` (exception, message, file and line), which the client never sees.
+
+```
+[2026-12-17 19:18:55] INFO LOGIN user=3 role=user
+[2026-12-17 19:18:56] INFO GET /pets/3/vet-records 200 user=3 role=user 2ms
+[2026-12-17 19:18:56] INFO BREED API TheDogAPI breed=31 HTTP 200 355ms
+[2026-12-17 19:18:47] ERROR LOGIN FAILED email=amar@example.com
+[2026-12-17 19:18:31] ERROR DELETE /shelters/1 403 user=3 role=user Only admin accounts can do this.
+```
+
+Passwords, tokens, API keys and request bodies are never logged. To watch the logs while using the app (macOS/Linux): `tail -f backend/logs/info.log backend/logs/error.log`.
 
 ## Documentation
 
