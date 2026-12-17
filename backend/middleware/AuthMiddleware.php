@@ -16,7 +16,16 @@ class AuthMiddleware
 {
     public function before($params)
     {
-        $token = $this->readToken();
+        Flight::set('user', self::getUserFromToken());
+    }
+
+    // Reads the token from the header and checks it. Returns the user in it
+    // (id, email, role), or throws UnauthorizedException (401). It's static so
+    // the request log can use the same check on public routes
+    // (Logger::requestSummary()), instead of a copy of it.
+    public static function getUserFromToken(): array
+    {
+        $token = self::readToken();
         if ($token === null) {
             throw new UnauthorizedException('Missing authentication token.');
         }
@@ -34,12 +43,12 @@ class AuthMiddleware
         }
 
         // the user from the token: id, email, role (AuthService::createToken())
-        Flight::set('user', (array) $decoded->user);
+        return (array) $decoded->user;
     }
 
     // The header looks like "Authorization: Bearer eyJ0eXAi...": the word
     // Bearer, a space, then the token. Returns null if there's no token.
-    private function readToken(): ?string
+    private static function readToken(): ?string
     {
         $header = Flight::request()->getHeader('Authorization');
         if ($header === '') {
