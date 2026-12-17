@@ -1,116 +1,22 @@
 // Pet details page (everyone): one pet, chosen by the link (#pet-details?id=2).
-// Milestone 1: sample data instead of the backend. The pets are samplePets
-// from pets.js; the health records are below. From M4 everything comes from
-// the REST API through a service file, and these arrays go.
+// From M4 everything comes from the REST API: the pet, its shelter's name,
+// the breed card (TheDogAPI / TheCatAPI through our backend), and for
+// logged-in users the health history.
 //
 // Reuses functions from other scripts (they all share one global scope):
-// samplePets, petStatusBadges, capitalizeFirstLetter, getPetAgeInMonths,
-// formatPetAge (pets.js), formatDate (my-applications.js), resetForm
-// (auth.js) and getHashParam (router.js).
+// petStatusBadges, capitalizeFirstLetter, getPetAgeInMonths, formatPetAge,
+// addShelterNames (pets.js), applications and formatDate (my-applications.js),
+// resetForm, checkTrimmedFields and sendForm (auth.js), getHashParam
+// (router.js) and getRole (roles.js).
 
-// Same field names as the planned vet_records and vaccinations tables.
-// vet_name is not a column: it comes from the users table (the vet), like
-// shelter_name on the pets. null = no value (NULL in the database); those
-// fields are never shown. Oliver, Mia, Buddy and Coco have no records yet.
-// Some next_due_date values are close to October 2026, so the vet dashboard
-// has follow-ups to show (they become overdue as time passes).
-const sampleVetRecords = [
-  {
-    id: 1, pet_id: 1, vet_id: 2, vet_name: "Dr. Emina Mehić", visit_date: "2026-08-14",
-    reason: "Yearly check-up", diagnosis: "Healthy, normal weight",
-    treatment: "Deworming tablet", notes: null
-  },
-  {
-    id: 2, pet_id: 2, vet_id: 2, vet_name: "Dr. Emina Mehić", visit_date: "2026-05-03",
-    reason: "Health check on arrival at the shelter", diagnosis: "Healthy",
-    treatment: null, notes: "Calm during the examination."
-  },
-  {
-    id: 3, pet_id: 3, vet_id: 4, vet_name: "Dr. Adnan Begić", visit_date: "2025-08-01",
-    reason: "First check-up as a puppy", diagnosis: "Healthy",
-    treatment: null, notes: null
-  },
-  {
-    id: 4, pet_id: 3, vet_id: 4, vet_name: "Dr. Adnan Begić", visit_date: "2026-09-22",
-    reason: "Scratching his left ear", diagnosis: "Mild ear infection",
-    treatment: "Ear drops twice a day for 7 days", notes: "Check again if it comes back."
-  },
-  {
-    id: 5, pet_id: 5, vet_id: 2, vet_name: "Dr. Emina Mehić", visit_date: "2026-07-10",
-    reason: "Kitten check-up", diagnosis: "Healthy",
-    treatment: null, notes: "Booster vaccine due in three months."
-  },
-  {
-    id: 6, pet_id: 9, vet_id: 4, vet_name: "Dr. Adnan Begić", visit_date: "2026-09-30",
-    reason: "Stiff back legs in the morning", diagnosis: "Mild arthritis (age-related)",
-    treatment: "Joint supplement once a day", notes: "Short walks only."
-  },
-  {
-    id: 7, pet_id: 4, vet_id: 2, vet_name: "Dr. Emina Mehić", visit_date: "2026-10-02",
-    reason: "Puppy check-up", diagnosis: "Healthy",
-    treatment: "Deworming tablet", notes: null
-  },
-  {
-    id: 8, pet_id: 8, vet_id: 2, vet_name: "Dr. Emina Mehić", visit_date: "2026-10-12",
-    reason: "Watery left eye", diagnosis: "Mild conjunctivitis",
-    treatment: "Eye drops twice a day for 5 days", notes: null
-  }
-];
+// The pet shown now, as the API returned it (plus shelter_name), or null
+let detailPet = null;
 
-const sampleVaccinations = [
-  {
-    id: 1, pet_id: 1, vet_id: 2, vet_name: "Dr. Emina Mehić", vaccine_name: "Rabies",
-    date_given: "2026-08-14", next_due_date: "2027-08-14"
-  },
-  {
-    id: 2, pet_id: 1, vet_id: 2, vet_name: "Dr. Emina Mehić",
-    vaccine_name: "DHPP (distemper, hepatitis, parvovirus, parainfluenza)",
-    date_given: "2026-08-14", next_due_date: "2027-08-14"
-  },
-  {
-    id: 3, pet_id: 2, vet_id: 2, vet_name: "Dr. Emina Mehić",
-    vaccine_name: "FVRCP (cat flu and feline distemper)",
-    date_given: "2026-05-03", next_due_date: "2027-05-03"
-  },
-  {
-    id: 4, pet_id: 3, vet_id: 4, vet_name: "Dr. Adnan Begić",
-    vaccine_name: "DHPP (distemper, hepatitis, parvovirus, parainfluenza)",
-    date_given: "2025-08-01", next_due_date: null
-  },
-  {
-    id: 5, pet_id: 5, vet_id: 2, vet_name: "Dr. Emina Mehić",
-    vaccine_name: "FVRCP (cat flu and feline distemper)",
-    date_given: "2026-07-10", next_due_date: "2026-10-10"
-  },
-  {
-    id: 6, pet_id: 4, vet_id: 2, vet_name: "Dr. Emina Mehić",
-    vaccine_name: "DHPP (distemper, hepatitis, parvovirus, parainfluenza)",
-    date_given: "2026-07-25", next_due_date: "2026-10-24"
-  },
-  {
-    id: 7, pet_id: 9, vet_id: 4, vet_name: "Dr. Adnan Begić", vaccine_name: "Rabies",
-    date_given: "2025-11-05", next_due_date: "2026-11-05"
-  },
-  {
-    id: 8, pet_id: 6, vet_id: 4, vet_name: "Dr. Adnan Begić", vaccine_name: "Rabies",
-    date_given: "2026-03-15", next_due_date: "2027-03-15"
-  }
-];
-
-// The vet who is "logged in" in the demo; new records are saved under this
-// vet. In M4 the backend takes vet_id from the JWT token, never from the
-// form, so a vet can't add records in someone else's name.
-const demoVet = { id: 2, name: "Dr. Emina Mehić" };
-
-// The pet from the link: "#pet-details?id=2" -> the pet with id 2.
-// getHashParam gives a string ("2"), so it's turned into a number first.
-// Returns undefined when there's no id or no pet has it.
-function getDetailPet() {
-  const id = Number(getHashParam("id"));
-  return samplePets.find(function (pet) {
-    return pet.id === id;
-  });
-}
+// The health records the open page loaded: this pet's (here), or every pet's
+// (the vet dashboard). Same fields as the vet_records and vaccinations
+// tables, plus vet_name, which the backend adds from the users table.
+let vetRecords = [];
+let vaccinations = [];
 
 // Today as "YYYY-MM-DD" in local time, for the max of the date fields.
 // (toISOString() would give the date in UTC, which can be yesterday or tomorrow.)
@@ -139,7 +45,7 @@ function createVaccinationItem(vaccination) {
   item.find(".vaccination-date").text(formatDate(vaccination.date_given));
   fillHealthLine(item, ".vaccination-due",
     vaccination.next_due_date ? formatDate(vaccination.next_due_date) : null);
-  item.find(".vaccination-vet").text(vaccination.vet_name);
+  item.find(".vaccination-vet").text("Dr. " + vaccination.vet_name);
   return item;
 }
 
@@ -151,22 +57,13 @@ function createVetRecordItem(record) {
   fillHealthLine(item, ".record-diagnosis", record.diagnosis);
   fillHealthLine(item, ".record-treatment", record.treatment);
   fillHealthLine(item, ".record-notes", record.notes);
-  item.find(".record-vet").text(record.vet_name);
+  item.find(".record-vet").text("Dr. " + record.vet_name);
   return item;
 }
 
-// The pet's vaccinations and vet visits, newest first. Each list is hidden
-// when it's empty, and the whole section when both are.
-function renderHealthHistory(pet) {
-  // "YYYY-MM-DD" dates sort correctly as text; b before a = newest first.
-  // filter() makes a new array, so sort() doesn't change the sample arrays.
-  const vaccinations = sampleVaccinations
-    .filter(function (vaccination) { return vaccination.pet_id === pet.id; })
-    .sort(function (a, b) { return b.date_given.localeCompare(a.date_given); });
-  const vetRecords = sampleVetRecords
-    .filter(function (record) { return record.pet_id === pet.id; })
-    .sort(function (a, b) { return b.visit_date.localeCompare(a.visit_date); });
-
+// The pet's vaccinations and vet visits (the API sends them newest first).
+// Each list is hidden when it's empty, and the whole section when both are.
+function renderHealthHistory() {
   const vaccinationList = $("#vaccinationList").empty();
   vaccinations.forEach(function (vaccination) {
     vaccinationList.append(createVaccinationItem(vaccination));
@@ -181,10 +78,28 @@ function renderHealthHistory(pet) {
   $("#healthSection").toggleClass("d-none", vaccinations.length + vetRecords.length === 0);
 }
 
+// The health history is only for logged-in users (the API answers 401 to a
+// guest), so a guest's page doesn't ask for it: it shows "Log in to see..."
+// (data-roles="guest" in the view).
+function loadHealthHistory() {
+  if (getRole() === "guest") {
+    return;
+  }
+  const request = $.when(
+    VetRecordService.getByPetId(detailPet.id),
+    VaccinationService.getByPetId(detailPet.id)
+  );
+  loadPageData(request, function (recordAnswer, vaccinationAnswer) {
+    vetRecords = recordAnswer[0];
+    vaccinations = vaccinationAnswer[0];
+    renderHealthHistory();
+  });
+}
+
 // The adoption box: one sentence for the status, and the call to action for
 // every pet that isn't adopted yet (inside it, data-roles decides between user
 // and guest). A pending pet can get more applications: when the admin approves
-// one, the others are rejected (manage-applications.js).
+// one, the others are rejected (by the backend).
 function renderAdoption(pet) {
   const adoptionTexts = {
     available: pet.name + " is looking for a loving home.",
@@ -195,16 +110,62 @@ function renderAdoption(pet) {
   $("#adoptionCta").toggleClass("d-none", pet.status === "adopted");
 }
 
-// Fills the whole page for the pet in the link, or shows "Pet not found"
-function renderPetDetails() {
-  const pet = getDetailPet();
-  $("#detailNotFound").toggleClass("d-none", pet !== undefined);
-  $("#detailContent").toggleClass("d-none", pet === undefined);
-  if (pet === undefined) {
+
+// ---------- The breed card (the external API) ----------
+
+// The text in the breed card instead of the breed's facts
+function showBreedMessage(text) {
+  $("#breedLoading").addClass("d-none");
+  $("#breedMessage").text(text).removeClass("d-none");
+}
+
+// "breed" is null when the pet has no breed info (no breed_api_id, e.g. a
+// mixed breed, or an id the API doesn't know). A fact the API doesn't have
+// (null) shows as "Not known".
+function renderBreedInfo(pet, breed) {
+  if (breed === null) {
+    showBreedMessage("There's no breed information for " + pet.name + ".");
     return;
   }
+  $("#breedLoading").addClass("d-none");
+  $("#breedTemperament").text(breed.temperament || "Not known");
+  $("#breedLifeSpan").text(breed.life_span ? breed.life_span + " years" : "Not known"); // "10-12" years
+  $("#breedOrigin").text(breed.origin || "Not known");
+  // The photo comes straight from the API's image server (an https:// address)
+  $("#breedPhoto")
+    .attr("src", breed.image_url || "")
+    .attr("alt", "A " + breed.name)
+    .toggleClass("d-none", !breed.image_url);
+  $("#breedInfo").removeClass("d-none");
+}
 
+// GET /pets/{id}/breed-info: the backend asks TheDogAPI or TheCatAPI (the
+// species decides). It's loaded on its own, after the pet: the page doesn't
+// wait for an outside API, which can be slow (the backend waits at most 5 s).
+function loadBreedInfo(pet) {
+  // Back to "Loading..." (after an admin's edit the breed may have changed)
+  $("#breedLoading").removeClass("d-none");
+  $("#breedMessage, #breedInfo").addClass("d-none");
+  $(".breed-api-name").text(pet.species === "dog" ? "TheDogAPI" : "TheCatAPI");
+  loadPageData(PetService.getBreedInfo(pet.id), function (answer) {
+    renderBreedInfo(pet, answer.breed);
+  }, function (xhr) {
+    // 503: the API is down or too slow. The backend's friendly message goes
+    // in the card; the rest of the page works as usual.
+    showBreedMessage(getErrorMessage(xhr));
+  });
+}
+
+
+// ---------- Loading and drawing the page ----------
+
+// Fills the whole page with detailPet
+function renderPetDetails() {
+  const pet = detailPet;
   const badge = petStatusBadges[pet.status];
+  $("#detailNotFound").addClass("d-none");
+  $("#detailContent").removeClass("d-none");
+
   // The name also appears in headings, the guest text and the modal titles
   $(".detail-pet-name").text(pet.name);
   // The vet forms save their records for this pet
@@ -234,10 +195,36 @@ function renderPetDetails() {
   $("#detailAbout").toggleClass("d-none", !pet.description);
 
   renderAdoption(pet);
-  renderHealthHistory(pet);
+}
 
-  // The species decides which API the backend will call for the breed info
-  $("#breedApiName").text(pet.species === "dog" ? "TheDogAPI" : "TheCatAPI");
+// Asks the API for the pet in the link and the shelters (for its shelter's
+// name), both at once. Then the parts that load on their own: the health
+// history, the breed card, and for an admin the pet's applications (the
+// status warning in "Edit pet details"). Also called again after a save.
+// The id from the link is text ("2"); a missing or unknown id answers 404,
+// which shows "Pet not found".
+function loadPetDetails() {
+  const id = Number(getHashParam("id"));
+  const request = $.when(PetService.getById(id), ShelterService.getAll());
+  loadPageData(request, function (petAnswer, shelterAnswer) {
+    detailPet = petAnswer[0];
+    addShelterNames([detailPet], shelterAnswer[0]);
+    renderPetDetails();
+    loadHealthHistory();
+    loadBreedInfo(detailPet);
+    if (getRole() === "admin") {
+      loadPageData(AdoptionApplicationService.getByPetId(id), function (petApplications) {
+        applications = petApplications;
+      });
+    }
+  }, function (xhr) {
+    if (xhr.status === 404) {
+      $("#detailContent").addClass("d-none");
+      $("#detailNotFound").removeClass("d-none");
+    } else {
+      showPageError(xhr);
+    }
+  });
 }
 
 // The router announces every loaded view; fill the page when it's this one
@@ -245,32 +232,46 @@ $(document).on("viewLoaded", function (e, route) {
   if (route === "pet-details") {
     // Visits, vaccinations and birth dates can't be in the future
     $("#visitDate, #vaccineDateGiven, #editPetBirthDate").attr("max", getTodayIsoDate());
-    renderPetDetails();
+    loadPetDetails();
   }
 });
 
-// "Apply to adopt" (user): applications need the backend, so for now it only
-// explains that. Nothing is sent or saved.
-$(document).on("click", "#applyButton", function () {
-  $("#applyPlaceholder").removeClass("d-none");
+
+// ---------- Apply to adopt (users) ----------
+
+// POST /adoption-applications. The backend takes the applicant from the
+// token and refuses (409) an adopted pet or a second pending application for
+// the same pet; that message is shown in the form. After applying, the page
+// is loaded again: an available pet is now "pending".
+$(document).on("submit", "#applyForm", function (e) {
+  e.preventDefault();
+  const application = {
+    pet_id: detailPet.id,
+    message: $("#applyMessage").val().trim() || null
+  };
+  sendForm(this, AdoptionApplicationService.create(application), function () {
+    $("#applyForm").addClass("d-none");
+    $("#applySent").removeClass("d-none");
+    loadPetDetails();
+  });
 });
 
 
 // ---------- Vet and admin forms (Bootstrap modals) ----------
 // The buttons open the modals by themselves (data-bs-toggle="modal").
 
-// Closes the modal around a saved form, redraws the page and shows a message
-// under the vet/admin buttons
+// Closes the modal around a saved form, loads the page again and shows a
+// message under the vet/admin buttons
 function finishDetailForm(form, message) {
   bootstrap.Modal.getInstance($(form).closest(".modal")[0]).hide();
-  renderPetDetails();
+  loadPetDetails();
   $("#detailSaved").text(message).removeClass("d-none");
 }
 
 // The two vet forms are on this page AND on the vet dashboard (same ids), so
 // the code below saves them for both. After saving it closes the form and
 // announces "healthRecordSaved" (our own event, like the router's viewLoaded):
-// the page that is open redraws itself and shows the message.
+// the page that is open loads its data again and shows the message.
 function finishHealthForm(form, message) {
   bootstrap.Modal.getInstance($(form).closest(".modal")[0]).hide();
   $(document).trigger("healthRecordSaved", [message]);
@@ -279,17 +280,14 @@ function finishHealthForm(form, message) {
 // This page's answer to "healthRecordSaved" (the vet dashboard has its own)
 $(document).on("healthRecordSaved", function (e, message) {
   if (getRouteFromHash() === "pet-details") { // from router.js
-    renderPetDetails();
+    loadHealthHistory();
     $("#detailSaved").text(message).removeClass("d-none");
   }
 });
 
-// The pet a vet form is for: its id is in the form's hidden field
-function getHealthFormPet(hiddenFieldSelector) {
-  const petId = Number($(hiddenFieldSelector).val());
-  return samplePets.find(function (pet) {
-    return pet.id === petId;
-  });
+// The name of the pet a vet form is for, as its title shows it ("... for Max")
+function getHealthFormPetName(form) {
+  return $(form).find(".detail-pet-name").text();
 }
 
 // Whenever a modal closes (saved, Cancel, X, Esc or a click outside it):
@@ -298,7 +296,9 @@ $(document).on("hidden.bs.modal", ".pet-modal", function () {
   resetForm($(this).find("form")[0]); // from auth.js
 });
 
-// Vet: "Add vet record"
+// Vet: "Add vet record" -> POST /vet-records. The vet is the logged-in vet:
+// the backend takes it from the token, so it's not sent.
+// Optional fields left empty are sent as null ("" || null -> null).
 $(document).on("submit", "#vetRecordForm", function (e) {
   e.preventDefault();
   checkTrimmedFields(this); // from auth.js: a field of only spaces counts as empty
@@ -307,22 +307,18 @@ $(document).on("submit", "#vetRecordForm", function (e) {
     return; // invalid: stop here, the errors are shown
   }
 
-  // Demo (M1): added to the sample array, kept until the page is reloaded.
-  // In M4 this becomes a request to the API, and the database gives the id.
-  // Optional fields left empty become null ("" || null -> null).
-  const pet = getHealthFormPet("#vetRecordPetId");
-  sampleVetRecords.push({
-    id: sampleVetRecords.length + 1,
-    pet_id: pet.id,
-    vet_id: demoVet.id,
-    vet_name: demoVet.name,
+  const form = this;
+  const record = {
+    pet_id: Number($("#vetRecordPetId").val()),
     visit_date: $("#visitDate").val(),
     reason: $("#visitReason").val().trim(),
     diagnosis: $("#visitDiagnosis").val().trim() || null,
     treatment: $("#visitTreatment").val().trim() || null,
     notes: $("#visitNotes").val().trim() || null
+  };
+  sendForm(form, VetRecordService.create(record), function () {
+    finishHealthForm(form, "Vet record added for " + getHealthFormPetName(form) + ".");
   });
-  finishHealthForm(this, "Vet record added for " + pet.name + ".");
 });
 
 // "Next due" (optional) must be after "Date given". The same idea as the
@@ -337,7 +333,7 @@ function checkNextDueDate() {
 
 $(document).on("input", "#vaccineDateGiven, #vaccineNextDue", checkNextDueDate);
 
-// Vet: "Add vaccination"
+// Vet: "Add vaccination" -> POST /vaccinations (the vet from the token)
 $(document).on("submit", "#vaccinationForm", function (e) {
   e.preventDefault();
   checkTrimmedFields(this);
@@ -347,34 +343,33 @@ $(document).on("submit", "#vaccinationForm", function (e) {
     return;
   }
 
-  // Demo (M1): added to the sample array (see "Add vet record")
-  const pet = getHealthFormPet("#vaccinationPetId");
-  sampleVaccinations.push({
-    id: sampleVaccinations.length + 1,
-    pet_id: pet.id,
-    vet_id: demoVet.id,
-    vet_name: demoVet.name,
+  const form = this;
+  const vaccination = {
+    pet_id: Number($("#vaccinationPetId").val()),
     vaccine_name: $("#vaccineName").val().trim(),
     date_given: $("#vaccineDateGiven").val(),
     next_due_date: $("#vaccineNextDue").val() || null
+  };
+  sendForm(form, VaccinationService.create(vaccination), function () {
+    finishHealthForm(form, "Vaccination added for " + getHealthFormPetName(form) + ".");
   });
-  finishHealthForm(this, "Vaccination added for " + pet.name + ".");
 });
 
 // A warning when the chosen status doesn't fit the pet's applications
 // (updateStatusWarning in manage-applications.js). Saving is still allowed.
 function updateEditPetStatusWarning() {
-  updateStatusWarning("#editPetStatus", "#editPetStatusWarning", getDetailPet().id);
+  updateStatusWarning("#editPetStatus", "#editPetStatusWarning", detailPet.id);
 }
 
 $(document).on("change", "#editPetStatus", updateEditPetStatusWarning);
 
 // Admin: "Edit pet details" opens, so copy the pet's current values into the form
 $(document).on("show.bs.modal", "#editPetModal", function () {
-  const pet = getDetailPet();
+  const pet = detailPet;
   $("#editPetName").val(pet.name);
   $("#editPetSpecies").val(pet.species);
   $("#editPetBreed").val(pet.breed_name);
+  $("#editPetBreedApiId").val(pet.breed_api_id || "");
   $("#editPetSex").val(pet.sex);
   $("#editPetBirthDate").val(pet.birth_date);
   $("#editPetStatus").val(pet.status);
@@ -382,7 +377,8 @@ $(document).on("show.bs.modal", "#editPetModal", function () {
   $("#editPetDescription").val(pet.description || "");
 });
 
-// Admin: "Save changes"
+// Admin: "Save changes" -> PUT /pets/{id}. The form has no shelter field, so
+// the pet's shelter is sent as it is. photo_url isn't sent: the backend keeps it.
 $(document).on("submit", "#editPetForm", function (e) {
   e.preventDefault();
   checkTrimmedFields(this);
@@ -391,15 +387,19 @@ $(document).on("submit", "#editPetForm", function (e) {
     return;
   }
 
-  // Demo (M1): this changes the pet object inside samplePets, so the Pets
-  // list shows the new values too (until a reload). In M4: a PUT request.
-  const pet = getDetailPet();
-  pet.name = $("#editPetName").val().trim();
-  pet.species = $("#editPetSpecies").val();
-  pet.breed_name = $("#editPetBreed").val().trim();
-  pet.sex = $("#editPetSex").val();
-  pet.birth_date = $("#editPetBirthDate").val();
-  pet.status = $("#editPetStatus").val();
-  pet.description = $("#editPetDescription").val().trim() || null;
-  finishDetailForm(this, "Pet details saved.");
+  const form = this;
+  const pet = {
+    shelter_id: detailPet.shelter_id,
+    name: $("#editPetName").val().trim(),
+    species: $("#editPetSpecies").val(),
+    breed_name: $("#editPetBreed").val().trim(),
+    breed_api_id: $("#editPetBreedApiId").val().trim() || null,
+    sex: $("#editPetSex").val(),
+    birth_date: $("#editPetBirthDate").val(),
+    status: $("#editPetStatus").val(),
+    description: $("#editPetDescription").val().trim() || null
+  };
+  sendForm(form, PetService.update(detailPet.id, pet), function () {
+    finishDetailForm(form, "Pet details saved.");
+  });
 });

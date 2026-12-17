@@ -1,6 +1,6 @@
 <!-- Pet details view: visible to everyone. The link decides the pet:
-     #pet-details?id=2 shows the pet with id 2. Milestone 1 uses sample data
-     (js/pets.js and js/pet-details.js).
+     #pet-details?id=2 shows the pet with id 2. js/pet-details.js loads it
+     from the REST API and fills this page.
      Parts for one role have data-roles (roles.js shows or hides them);
      parts that depend on the pet's data (status, health records) are shown
      or hidden by js/pet-details.js. -->
@@ -66,13 +66,23 @@
                  admins see neither. -->
             <div id="adoptionCta" class="d-none">
               <div data-roles="user" class="d-none mt-3">
-                <button type="button" id="applyButton" class="accent-button">
-                  <i class="bi bi-heart" aria-hidden="true"></i> Apply to adopt
-                </button>
-                <!-- Applications need the backend: nothing is sent or saved -->
-                <div id="applyPlaceholder" class="alert alert-info mt-3 mb-0 d-none" role="status">
-                  Online adoption applications aren't open yet. They will work once
-                  PawFriends is connected to its server. Nothing has been sent.
+                <!-- POST /adoption-applications (js/pet-details.js). The message
+                     is optional; the admin reads it when reviewing. -->
+                <form id="applyForm" novalidate>
+                  <div class="alert alert-danger d-none form-error" role="alert"></div>
+                  <label for="applyMessage" class="form-label">
+                    Message to the shelter <span class="text-body-secondary">(optional)</span>
+                  </label>
+                  <textarea id="applyMessage" class="form-control mb-3" rows="3" maxlength="1000"
+                            placeholder="Tell the shelter a little about your home."></textarea>
+                  <button type="submit" class="accent-button">
+                    <i class="bi bi-heart" aria-hidden="true"></i> Apply to adopt
+                  </button>
+                </form>
+                <!-- Shown instead of the form once the application is sent -->
+                <div id="applySent" class="alert alert-success mb-0 d-none" role="status">
+                  Your application was sent. You can follow it on
+                  <a href="#my-applications" class="alert-link">My applications</a>.
                 </div>
               </div>
               <p data-roles="guest" class="d-none mt-3 mb-0">
@@ -112,8 +122,19 @@
         </div>
       </div>
 
-      <!-- ===== Health history: only what the sample data has =====
-           Hidden when the pet has no records; each list is hidden when empty. -->
+      <!-- ===== Health history: only for logged-in users =====
+           A guest sees this note instead; the API answers 401 to a guest. -->
+      <section data-roles="guest" class="mt-5 d-none" aria-labelledby="healthGuestHeading">
+        <h2 id="healthGuestHeading" class="h3 mb-3">Health history</h2>
+        <p class="mb-0">
+          <a href="#login" class="text-link">Log in</a> or
+          <a href="#register" class="text-link">register</a>
+          to see <span class="detail-pet-name"></span>'s vaccinations and vet visits.
+        </p>
+      </section>
+
+      <!-- Logged in: the lists from the API. Hidden when the pet has no
+           records; each list is hidden when empty. -->
       <section id="healthSection" class="mt-5 d-none" aria-labelledby="healthHeading">
         <h2 id="healthHeading" class="h3 mb-4">Health history</h2>
         <div class="row g-4">
@@ -136,17 +157,35 @@
         </div>
       </section>
 
-      <!-- ===== Breed information: the spot for TheDogAPI / TheCatAPI =====
-           Milestone 3: the backend calls the API that matches the species,
-           and this card shows the breed's temperament, life span and origin. -->
+      <!-- ===== Breed information from TheDogAPI / TheCatAPI =====
+           The backend calls the API that matches the species
+           (GET /pets/{id}/breed-info); js/pet-details.js shows "Loading...",
+           then the facts, or a message (no breed info, or the API is down). -->
       <section class="mt-5" aria-labelledby="breedHeading">
         <div class="form-card detail-card">
           <h2 id="breedHeading" class="h4">About the <span class="detail-breed-name"></span> breed</h2>
-          <p class="mb-0 text-body-secondary">
+          <p id="breedLoading" class="mb-0 text-body-secondary" role="status">
             <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-            Coming soon: the breed's temperament, life span, origin and a photo,
-            from <span id="breedApiName"></span>.
+            Loading breed information from <span class="breed-api-name"></span>…
           </p>
+          <p id="breedMessage" class="mb-0 text-body-secondary d-none" role="status"></p>
+
+          <div id="breedInfo" class="row g-4 align-items-center d-none">
+            <div class="col-md-4">
+              <img id="breedPhoto" class="breed-photo" src="" alt="">
+            </div>
+            <div class="col-md-8">
+              <dl class="row mb-0">
+                <dt class="col-sm-4">Temperament</dt>
+                <dd id="breedTemperament" class="col-sm-8"></dd>
+                <dt class="col-sm-4">Life span</dt>
+                <dd id="breedLifeSpan" class="col-sm-8"></dd>
+                <dt class="col-sm-4">Origin</dt>
+                <dd id="breedOrigin" class="col-sm-8"></dd>
+              </dl>
+              <p class="small text-body-secondary mb-0">From <span class="breed-api-name"></span></p>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -167,6 +206,8 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <!-- The pet the record is for (set by JS) -->
           <input type="hidden" id="vetRecordPetId">
           <div class="mb-3">
@@ -219,6 +260,8 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <!-- The pet the vaccination is for (set by JS) -->
           <input type="hidden" id="vaccinationPetId">
           <div class="mb-3">
@@ -265,6 +308,8 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <div class="row g-3">
             <div class="col-12">
               <label for="editPetName" class="form-label">Name</label>
@@ -282,6 +327,17 @@
               <label for="editPetBreed" class="form-label">Breed</label>
               <input type="text" class="form-control" id="editPetBreed" maxlength="100" required>
               <div class="invalid-feedback">Enter the breed.</div>
+            </div>
+            <!-- pets.breed_api_id: which breed the breed card asks the API for -->
+            <div class="col-12">
+              <label for="editPetBreedApiId" class="form-label">
+                Breed id in TheDogAPI / TheCatAPI <span class="text-body-secondary">(optional)</span>
+              </label>
+              <input type="text" class="form-control" id="editPetBreedApiId" maxlength="20"
+                     aria-describedby="editPetBreedApiIdHelp">
+              <div id="editPetBreedApiIdHelp" class="form-text">
+                For the breed card, e.g. 149 (Labrador Retriever) or siam (Siamese). Empty for a mixed breed.
+              </div>
             </div>
             <div class="col-sm-6">
               <label for="editPetSex" class="form-label">Sex</label>

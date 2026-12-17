@@ -1,58 +1,29 @@
 // Manage users page (admin): every account, with search, a role filter, and
 // add / edit / delete in modals.
-// Milestone 1: sample data, kept until the page is reloaded. From M4 the list
-// comes from the REST API, and saving and deleting become requests to it.
+// From M4 the list comes from the REST API (services/user-service.js), and
+// saving and deleting are requests to it. The backend checks the rules (a
+// used email, your own role, deleting yourself or an account with history)
+// and the page shows its message.
 //
-// Reuses: getNextId (admin-dashboard.js), sampleAdoptionApplications
-// (my-applications.js), sampleVetRecords and sampleVaccinations
-// (pet-details.js), capitalizeFirstLetter (pets.js) and resetForm (auth.js).
+// Reuses: capitalizeFirstLetter (pets.js), getCurrentUserId (roles.js), and
+// resetForm, checkTrimmedFields and sendForm (auth.js).
 
-// Same columns as the users table, without password_hash: a password
-// (even a hashed one) is never sent to the browser. phone and city are
-// optional columns of users (since M2); the Profile page shows them.
-// The emails match the demo login: admin@example.com = admin, emina.vet@... = vet.
-// The vets' ids match vet_id on the health records.
-const sampleUsers = [
-  { id: 1, name: "Selma Hodžić", email: "admin@example.com", role: "admin", phone: "+387 33 111 222", city: "Sarajevo" },
-  { id: 2, name: "Emina Mehić", email: "emina.vet@example.com", role: "vet", phone: "+387 61 222 333", city: "Sarajevo" },
-  { id: 3, name: "Amar Hadžić", email: "amar@example.com", role: "user", phone: null, city: null },
-  { id: 4, name: "Adnan Begić", email: "adnan.vet@example.com", role: "vet", phone: null, city: null },
-  { id: 5, name: "Sara Kovačević", email: "sara@example.com", role: "user", phone: null, city: null },
-  { id: 6, name: "Tarik Delić", email: "tarik@example.com", role: "user", phone: null, city: null },
-  { id: 7, name: "Lejla Kovač", email: "lejla@example.com", role: "user", phone: "+387 61 123 456", city: "Sarajevo" },
-  { id: 8, name: "Ivana Marić", email: "ivana@example.com", role: "user", phone: null, city: null }
-];
-
-// The accounts that are "logged in" in the demo: the admin (Selma) and the
-// user (Lejla); the vet is demoVet (pet-details.js). In M4 the logged-in
-// user comes from the JWT token. See getDemoAccount() in roles.js.
-const demoAdminId = 1;
-const demoUserId = 7;
+// The accounts the open page loaded (GET /users; admins only): the columns of
+// the users table without password_hash. A password, even a hashed one, is
+// never sent to the browser.
+let users = [];
 
 function findUserById(userId) {
-  return sampleUsers.find(function (user) {
+  return users.find(function (user) {
     return user.id === userId;
   });
-}
-
-// How many records point to this user: their applications, the applications
-// they reviewed (admins) and the health records they wrote (vets).
-// Deleting the user would leave those without an owner, so it isn't allowed
-// (a database with foreign keys would refuse it too).
-function countUserHistory(userId) {
-  const applications = sampleAdoptionApplications.filter(function (application) {
-    return application.user_id === userId || application.reviewed_by === userId;
-  });
-  const visits = sampleVetRecords.filter(function (record) { return record.vet_id === userId; });
-  const vaccinations = sampleVaccinations.filter(function (vaccination) { return vaccination.vet_id === userId; });
-  return applications.length + visits.length + vaccinations.length;
 }
 
 // The users that match the search (name or email) AND the role filter
 function getFilteredUsers() {
   const search = $("#userSearch").val().trim().toLowerCase();
   const role = $("#userRoleFilter").val(); // "all", "user", "vet" or "admin"
-  return sampleUsers.filter(function (user) {
+  return users.filter(function (user) {
     const matchesSearch = user.name.toLowerCase().includes(search)
       || user.email.toLowerCase().includes(search);
     return matchesSearch && (role === "all" || user.role === role);
@@ -65,7 +36,7 @@ function getFilteredUsers() {
 function createUserRow(user) {
   const row = $($("#userRowTemplate").html());
   row.find(".user-name").text(user.name);
-  row.find(".user-you").toggleClass("d-none", user.id !== demoAdminId);
+  row.find(".user-you").toggleClass("d-none", user.id !== getCurrentUserId());
   row.find(".user-email").text(user.email);
   row.find(".user-role").text(capitalizeFirstLetter(user.role));
   row.find(".edit-user").attr("data-id", user.id).attr("aria-label", "Edit " + user.name);
@@ -81,23 +52,32 @@ function renderManageUsers() {
     body.append(createUserRow(user));
   });
 
-  const word = sampleUsers.length === 1 ? "user" : "users";
-  $("#userCount").text(shown.length === sampleUsers.length
-    ? sampleUsers.length + " " + word
-    : "Showing " + shown.length + " of " + sampleUsers.length + " " + word);
+  const word = users.length === 1 ? "user" : "users";
+  $("#userCount").text(shown.length === users.length
+    ? users.length + " " + word
+    : "Showing " + shown.length + " of " + users.length + " " + word);
   $("#userTableWrapper").toggleClass("d-none", shown.length === 0);
   $("#userEmpty").toggleClass("d-none", shown.length > 0);
+}
+
+// Asks the API for every account, then draws the table. Called when the page
+// opens and after every save or delete.
+function loadManageUsers() {
+  loadPageData(UserService.getAll(), function (userList) { // utils/api.js
+    users = userList;
+    renderManageUsers();
+  });
 }
 
 // After a save or delete: the message above the table, and the table again
 function showUserSaved(message) {
   $("#userSaved").text(message).removeClass("d-none");
-  renderManageUsers();
+  loadManageUsers();
 }
 
 $(document).on("viewLoaded", function (e, route) {
   if (route === "manage-users") {
-    renderManageUsers();
+    loadManageUsers();
   }
 });
 
@@ -118,7 +98,7 @@ $(document).on("click", "#userClearFilters", function () {
 // Fills the form and opens it: an empty form for a new user, or the user's values
 function openUserForm(user) {
   const isNew = user === undefined;
-  const isYou = !isNew && user.id === demoAdminId;
+  const isYou = !isNew && user.id === getCurrentUserId();
   $("#userFormTitle").text(isNew ? "Add user" : "Edit " + user.name);
   $("#userId").val(isNew ? "" : user.id);
   $("#userName").val(isNew ? "" : user.name);
@@ -127,7 +107,8 @@ function openUserForm(user) {
   // The password field only for a new user; disabled = not validated, not sent
   $("#userPasswordGroup").toggleClass("d-none", !isNew);
   $("#userPassword").prop("disabled", !isNew);
-  // You can't change your own role (otherwise the last admin could lock themselves out)
+  // You can't change your own role (otherwise the last admin could lock
+  // themselves out). The backend refuses it too (403).
   $("#userRole").prop("disabled", isYou);
   $("#userRoleNote").toggleClass("d-none", !isYou);
   bootstrap.Modal.getOrCreateInstance(document.getElementById("userFormModal")).show();
@@ -142,10 +123,11 @@ $(document).on("click", ".edit-user", function () {
 });
 
 // users.email is unique: true when an account other than ownId already uses
-// this email (compared lowercased). Also used by the Profile page.
+// this email (compared lowercased), among the loaded accounts. The backend
+// checks it too (409); this shows the error before sending.
 function isEmailUsedByOther(email, ownId) {
   const wanted = email.trim().toLowerCase();
-  return sampleUsers.some(function (user) {
+  return users.some(function (user) {
     return user.id !== ownId && user.email.toLowerCase() === wanted;
   });
 }
@@ -164,6 +146,10 @@ function checkUserEmailIsFree() {
 
 $(document).on("input", "#userEmail", checkUserEmailIsFree);
 
+// "Save": POST /users (with the password, which the backend stores only as a
+// hash) or PUT /users/{id}. phone and city aren't in this form: on an edit the
+// backend keeps their stored values. Your own role is sent unchanged (the
+// field is disabled, and the backend would refuse a change).
 $(document).on("submit", "#userForm", function (e) {
   e.preventDefault();
   checkTrimmedFields(this); // from auth.js
@@ -173,29 +159,28 @@ $(document).on("submit", "#userForm", function (e) {
     return;
   }
 
+  const form = this;
   const id = $("#userId").val(); // "" for a new user
-  const name = $("#userName").val().trim();
-  const email = $("#userEmail").val().trim();
-  const role = $("#userRole").val();
+  const user = {
+    name: $("#userName").val().trim(),
+    email: $("#userEmail").val().trim(),
+    role: $("#userRole").val()
+  };
 
-  // Demo (M1): saved in sampleUsers. In M4: POST /users (with the password,
-  // which the backend stores only as a hash) or PUT /users/{id}.
-  // The demo checks the password but doesn't keep it: a password never goes
-  // into the browser's data.
+  let request;
+  let message;
   if (id === "") {
-    sampleUsers.push({ id: getNextId(sampleUsers), name: name, email: email, role: role });
-    showUserSaved(name + " was added.");
+    user.password = $("#userPassword").val(); // never trimmed
+    request = UserService.create(user);
+    message = user.name + " was added.";
   } else {
-    const user = findUserById(Number(id));
-    user.name = name;
-    user.email = email;
-    // Your own role stays: the field is only disabled, and a script could still change its value
-    if (user.id !== demoAdminId) {
-      user.role = role;
-    }
-    showUserSaved("Changes to " + name + " were saved.");
+    request = UserService.update(Number(id), user);
+    message = "Changes to " + user.name + " were saved.";
   }
-  bootstrap.Modal.getInstance(document.getElementById("userFormModal")).hide();
+  sendForm(form, request, function () {
+    bootstrap.Modal.getInstance(document.getElementById("userFormModal")).hide();
+    showUserSaved(message);
+  });
 });
 
 // The form closed (saved, Cancel, X or Esc): empty it for next time
@@ -206,40 +191,29 @@ $(document).on("hidden.bs.modal", "#userFormModal", function () {
 
 // ---------- Delete ----------
 
-// Why this user can't be deleted, or "" if they can
-function getUserDeleteBlockReason(user) {
-  const historyCount = countUserHistory(user.id);
-  if (user.id === demoAdminId) {
-    return "You can't delete your own account.";
-  }
-  if (historyCount > 0) {
-    return user.name + " can't be deleted: " + historyCount
-      + " application(s) or health record(s) belong to this account and would lose their owner.";
-  }
-  return "";
-}
-
-// Opens the delete modal: it asks first, or explains why the user can't be deleted
+// Opens the delete modal: it asks first. The backend decides whether the user
+// can be deleted: not your own account (403), not an account that
+// applications or health records belong to (409). Its message is then shown
+// in the modal.
 $(document).on("click", ".delete-user", function () {
   const user = findUserById(Number($(this).attr("data-id")));
-  const reason = getUserDeleteBlockReason(user);
-
   $("#userDeleteTitle").text("Delete " + user.name + "?");
-  $("#userDeleteText").text(reason || "This removes the account. It can't be undone.");
-  // Only a user that can be deleted gets the red Delete button
-  $("#confirmDeleteUser").attr("data-id", user.id).toggleClass("d-none", reason !== "");
+  $("#userDeleteText").text("This removes the account. It can't be undone.");
+  $("#userDeleteId").val(user.id);
   bootstrap.Modal.getOrCreateInstance(document.getElementById("userDeleteModal")).show();
 });
 
-$(document).on("click", "#confirmDeleteUser", function () {
-  const user = findUserById(Number($(this).attr("data-id")));
-  // Check again: when the user can't be deleted the button is only hidden
-  // (d-none), so a script could still click it. From M4 the backend checks this too.
-  if (user === undefined || getUserDeleteBlockReason(user) !== "") {
-    return;
-  }
-  // splice(index, 1) removes one item from the array at that position
-  sampleUsers.splice(sampleUsers.indexOf(user), 1);
-  bootstrap.Modal.getInstance(document.getElementById("userDeleteModal")).hide();
-  showUserSaved(user.name + " was deleted.");
+// "Delete" in the modal -> DELETE /users/{id}
+$(document).on("submit", "#userDeleteForm", function (e) {
+  e.preventDefault();
+  const user = findUserById(Number($("#userDeleteId").val()));
+  sendForm(this, UserService.delete(user.id), function () {
+    bootstrap.Modal.getInstance(document.getElementById("userDeleteModal")).hide();
+    showUserSaved(user.name + " was deleted.");
+  });
+});
+
+// The delete modal closed: hide an error from the last try
+$(document).on("hidden.bs.modal", "#userDeleteModal", function () {
+  resetForm(document.getElementById("userDeleteForm")); // from auth.js
 });

@@ -1,7 +1,7 @@
 <!-- Vet dashboard view: for vets (navbar: "Vet" -> "Dashboard").
-     Milestone 1 uses sample data: the pets (js/pets.js), the health records
-     and the demo vet (js/pet-details.js). Everything is worked out by
-     js/vet-dashboard.js; lists are made from the <template>s at the bottom.
+     js/vet-dashboard.js loads the pets, the health records and the vet's
+     account from the REST API and works everything out; lists are made from
+     the <template>s at the bottom.
      Health records are added right here, in the same two vet forms as on the
      pet's page (same ids, so js/pet-details.js saves them for both pages). -->
 
@@ -216,6 +216,8 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <!-- The pet the record is for (set by JS) -->
           <input type="hidden" id="vetRecordPetId">
           <div class="mb-3">
@@ -267,6 +269,8 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <!-- The pet the vaccination is for (set by JS) -->
           <input type="hidden" id="vaccinationPetId">
           <div class="mb-3">

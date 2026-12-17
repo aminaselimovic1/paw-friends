@@ -1,4 +1,5 @@
-// Login and register forms (Milestone 1: there is no backend yet).
+// Login and register forms. From M4 they send the data to the backend through
+// services/auth-service.js, which saves the login token.
 // The router loads the views later, so every event is bound to document
 // ("event delegation"): it also works for forms that don't exist yet.
 
@@ -17,20 +18,31 @@ $(document).on("click", ".password-toggle", function () {
 });
 
 
-// ---------- Login ----------
+// ---------- Sending a form to the backend (every form) ----------
 
-// Demo login (M1): the email decides the role. In M4 the backend checks
-// the password instead, and the role comes from the JWT token.
-function getDemoRoleForEmail(email) {
-  email = email.trim().toLowerCase();
-  if (email === "admin@example.com") {
-    return "admin";
-  }
-  if (email === "emina.vet@example.com") {
-    return "vet";
-  }
-  return "user";
+// "request" is the service call that sends the form's data. While it runs,
+// the form's submit button(s) are disabled (no second click) and an old error
+// is hidden. If the backend refuses, its message is shown in the form's
+// .form-error alert, e.g. "Invalid email or password." or "This email is
+// already used by another account." On success, onSuccess(answer) runs.
+function sendForm(form, request, onSuccess) {
+  const buttons = $(form).find('button[type="submit"]');
+  const errorAlert = $(form).find(".form-error");
+  buttons.prop("disabled", true);
+  errorAlert.addClass("d-none");
+
+  request
+    .done(onSuccess)
+    .fail(function (xhr) {
+      errorAlert.text(getErrorMessage(xhr)).removeClass("d-none"); // utils/api.js
+    })
+    .always(function () {
+      buttons.prop("disabled", false);
+    });
 }
+
+
+// ---------- Login ----------
 
 $(document).on("submit", "#loginForm", function (e) {
   // Stops the browser from sending the form and reloading the page
@@ -42,13 +54,18 @@ $(document).on("submit", "#loginForm", function (e) {
     return; // invalid: stop here, the errors are shown
   }
 
-  setRole(getDemoRoleForEmail($("#loginEmail").val())); // from roles.js
+  // The password isn't trimmed: a space can be part of it
+  const request = AuthService.login($("#loginEmail").val().trim(), $("#loginPassword").val());
+  sendForm(this, request, function () {
+    // The token is saved: show the links of the new role
+    showLinksFor(getRole()); // from roles.js
 
-  // Back to the page that sent you here (#login?next=my-applications), or
-  // home. Only the part after # changes, so "next" can't lead to another
-  // site, and the router still checks that the new role may open the page.
-  const next = getHashParam("next"); // from router.js
-  window.location.hash = next ? "#" + next : "#home";
+    // Back to the page that sent you here (#login?next=my-applications), or
+    // home. Only the part after # changes, so "next" can't lead to another
+    // site, and the router still checks that the new role may open the page.
+    const next = getHashParam("next"); // from router.js
+    window.location.hash = next ? "#" + next : "#home";
+  });
 });
 
 
@@ -106,10 +123,11 @@ $(document).on("input", trimmedFieldSelector, function () {
 });
 
 
-// Empties a form and removes its validation styles
+// Empties a form and removes its validation styles and its backend error
 function resetForm(form) {
   form.reset();
   $(form).removeClass("was-validated");
+  $(form).find(".form-error").addClass("d-none");
   // form.reset() clears the values but not the attributes, so a revealed
   // password would stay type="text". Hide them all again.
   $(form).find(".password-toggle").each(function () {
@@ -127,8 +145,17 @@ $(document).on("submit", "#registerForm", function (e) {
     return;
   }
 
-  // Demo (M1): nothing is saved yet. In M4 the data goes to the backend,
-  // which creates the account with the role "user".
-  resetForm(this);
-  $("#registerSuccess").removeClass("d-none");
+  // The backend creates the account with the role "user" and answers with a
+  // token, so the new user is logged in right away. An empty phone is stored
+  // as "no phone". "Confirm password" and the terms are checked only here.
+  const account = {
+    name: $("#registerName").val().trim(),
+    email: $("#registerEmail").val().trim(),
+    phone: $("#registerPhone").val().trim(),
+    password: $("#registerPassword").val()
+  };
+  sendForm(this, AuthService.register(account), function () {
+    showLinksFor(getRole()); // from roles.js
+    window.location.hash = "#home";
+  });
 });

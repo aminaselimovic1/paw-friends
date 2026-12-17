@@ -1,61 +1,22 @@
 // Shelters page (everyone): browse the partner shelters, search by name or
 // location, and filter by the animals they have available.
-// Milestone 1: sample data instead of the backend. pets.js (the Shelter
-// filter) and shelter-details.js reuse sampleShelters. From M4 the
-// shelters come from the REST API through a service file, and this array goes.
+// From M4 the shelters (and the pets, for the counts) come from the REST API,
+// through services/shelter-service.js and services/pet-service.js.
 //
-// Reuses: samplePets (pets.js) and getInitials (profile.js).
+// Reuses: pets (pets.js) and getInitials (profile.js).
 
-// Same field names as the planned shelters table (id, name, address, city,
-// phone, email), plus description, opening_hours, latitude and longitude,
-// which the table doesn't have yet: a schema decision for M2. The ids match
-// shelter_id on the pets.
+// The shelters the open page loaded from the API: the columns of the
+// shelters table. Every page that needs shelters fills it first.
 // opening_hours is one text with a line per day group ("\n" = new line), or
 // null when the shelter hasn't given any; then it isn't shown.
-// latitude/longitude place the pin on the map on shelter-details (null = no
-// map). The addresses are made up, so the pins are near each city's centre.
-const sampleShelters = [
-  {
-    id: 1, name: "Happy Paws Shelter", address: "Kestenova 12", city: "Sarajevo",
-    phone: "+387 33 123 456", email: "info@happypaws.example",
-    description: "A family-run shelter that has been finding homes for dogs and cats since 2015. " +
-      "Our volunteers walk, feed and play with every animal each day, and we're happy to help " +
-      "you find the pet that fits your home.",
-    opening_hours: "Monday–Friday: 9:00–17:00\nSaturday: 10:00–14:00\nSunday: closed",
-    latitude: 43.8563, longitude: 18.4131
-  },
-  {
-    id: 2, name: "Second Chance Rescue", address: "Lipa 7", city: "Mostar",
-    phone: "+387 36 234 567", email: "hello@secondchance.example",
-    description: "A volunteer rescue that gives abandoned animals a second chance at a happy life. " +
-      "We take in pets found on the streets and care for them until they find a family who will love them.",
-    opening_hours: "Monday–Saturday: 10:00–18:00\nSunday: closed",
-    latitude: 43.3438, longitude: 17.8078
-  },
-  {
-    id: 3, name: "Safe Haven Shelter", address: "Brezova 3", city: "Tuzla",
-    phone: "+387 35 345 678", email: "contact@safehaven.example",
-    description: "A small shelter with a big garden, where the dogs get daily walks and lots of play time. " +
-      "Visitors are welcome to meet the dogs and take them for a walk before deciding to adopt.",
-    opening_hours: "Every day: 8:00–16:00",
-    latitude: 44.5384, longitude: 18.6671
-  },
-  {
-    id: 4, name: "Whisker Haven Cat Rescue", address: "Javorova 21", city: "Banja Luka",
-    phone: "+387 51 456 789", email: "cats@whiskerhaven.example",
-    description: "A rescue for cats of all ages, from playful kittens to calm seniors looking for a quiet home. " +
-      "Our cats live together in bright, cosy rooms, so you can see how they get along with others.",
-    opening_hours: null,
-    latitude: 44.7722, longitude: 17.1910
-  }
-];
+// latitude/longitude place the pin on the map on shelter-details (null = no map).
+let shelters = [];
 
 // This shelter's pets that can be adopted now (pending and adopted pets don't
-// count). Worked out from samplePets every time, so it's always up to date,
-// e.g. after an admin changes a pet's status on pet-details.
-// Also used by shelter-details.js to show these pets.
+// count), from the loaded pets. Also used by shelter-details.js to show
+// these pets.
 function getAvailableShelterPets(shelterId) {
-  return samplePets.filter(function (pet) {
+  return pets.filter(function (pet) {
     return pet.shelter_id === shelterId && pet.status === "available";
   });
 }
@@ -132,7 +93,7 @@ function getFilteredShelters() {
   const search = $("#shelterSearch").val().trim().toLowerCase();
   const animal = $("#shelterAnimalFilter").val(); // "all", "dog" or "cat"
 
-  return sampleShelters.filter(function (shelter) {
+  return shelters.filter(function (shelter) {
     // "Location" = the city and the address, so "Mostar" and "Lipa" both work
     const searchText = (shelter.name + " " + shelter.city + " " + shelter.address).toLowerCase();
     const counts = getShelterPetCounts(shelter.id);
@@ -161,14 +122,20 @@ function renderShelters() {
     list.append(createShelterCard(shelter));
   });
 
-  $("#shelterCount").text(getShelterCountText(shown.length, sampleShelters.length));
+  $("#shelterCount").text(getShelterCountText(shown.length, shelters.length));
   $("#shelterEmptyState").toggleClass("d-none", shown.length > 0);
 }
 
-// The router announces every loaded view; draw the cards when it's this one
+// The router announces every loaded view. On this one, ask the API for the
+// shelters and the pets (for "2 dogs and 1 cat available"), then draw.
 $(document).on("viewLoaded", function (e, route) {
   if (route === "shelters") {
-    renderShelters();
+    const request = $.when(ShelterService.getAll(), PetService.getAll());
+    loadPageData(request, function (shelterAnswer, petAnswer) { // utils/api.js
+      shelters = shelterAnswer[0];
+      pets = petAnswer[0];
+      renderShelters();
+    });
   }
 });
 

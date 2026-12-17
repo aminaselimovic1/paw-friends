@@ -27,8 +27,10 @@
 </head>
 <body class="d-flex flex-column min-vh-100">
 
-  <!-- ===== Demo bar (Milestone 1 only): there's no login yet, so this
-       chooses which role the navbar is shown for. Removed in M4. ===== -->
+  <!-- ===== Demo bar (Milestone 1): before the login existed, this chose
+       which role the navbar is shown for. Commented out in M4: the role now
+       comes from the login token (js/roles.js). ===== -->
+  <!--
   <div class="demo-bar py-1">
     <div class="container d-flex justify-content-end align-items-center gap-2">
       <label for="roleSelect" class="small">
@@ -42,6 +44,7 @@
       </select>
     </div>
   </div>
+  -->
 
   <!-- ===== Navbar =====
        Items without data-roles are shown to everyone. Items with data-roles
@@ -146,6 +149,14 @@
        the first second (.view-loader), so a normal load never shows it; only a
        slow one does (e.g. a slow network). role="status" + the hidden text
        tell screen readers that the page is loading. -->
+  <!-- A page couldn't load its data from the backend: showPageError()
+       (utils/api.js) puts the message here, above the view. It's outside
+       <main>, so a view doesn't replace it; the router hides it when the
+       next page opens. -->
+  <div class="container">
+    <div id="pageError" class="alert alert-danger mt-4 mb-0 d-none" role="alert"></div>
+  </div>
+
   <main id="app" class="flex-grow-1">
     <div class="view-loader d-flex justify-content-center align-items-center" role="status">
       <div class="spinner-border" aria-hidden="true"></div>
@@ -222,9 +233,20 @@
           integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"
           crossorigin="anonymous"></script>
 
-  <!-- Our scripts: loaded last, because they use jQuery, Bootstrap and Leaflet -->
+  <!-- Our scripts: loaded last, because they use jQuery, Bootstrap and Leaflet.
+       First the AJAX helper and the service files (the only code that calls
+       the backend), then the page scripts that use them. -->
+  <script src="utils/api.js"></script>
+  <script src="services/auth-service.js"></script>
+  <script src="services/pet-service.js"></script>
+  <script src="services/shelter-service.js"></script>
+  <script src="services/adoption-application-service.js"></script>
+  <script src="services/user-service.js"></script>
+  <script src="services/vet-record-service.js"></script>
+  <script src="services/vaccination-service.js"></script>
   <script src="js/roles.js"></script>
   <script src="js/auth.js"></script>
+  <script src="js/home.js"></script>
   <script src="js/contact.js"></script>
   <script src="js/my-applications.js"></script>
   <script src="js/profile.js"></script>

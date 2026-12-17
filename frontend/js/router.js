@@ -78,6 +78,9 @@ function loadView(route) {
     return;
   }
 
+  // An error from the previous page's data (utils/api.js) doesn't belong here
+  $("#pageError").addClass("d-none");
+
   $("#app").load("views/" + route + ".html", function (response, status) {
     // The view's HTML is now in the page: show only its parts for this role
     showLinksFor(getRole()); // from roles.js

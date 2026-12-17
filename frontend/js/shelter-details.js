@@ -1,28 +1,18 @@
 // Shelter details page (everyone): one shelter, chosen by the link
 // (#shelter-details?id=2), with its description, contact details, opening
 // hours, a map and the pets it has available for adoption.
-// Milestone 1: sample data. From M4 the shelter and its pets come from the
-// REST API through a service file.
+// From M4 the shelter and its pets come from the REST API
+// (services/shelter-service.js).
 //
-// Reuses (all scripts share one global scope): sampleShelters,
-// getAvailableShelterPets, getShelterPetCounts, getShelterPetsText,
-// getTelHref (shelters.js), createPetCard (pets.js), getInitials (profile.js)
+// Reuses (all scripts share one global scope): pets, addShelterNames and
+// createPetCard (pets.js), getAvailableShelterPets, getShelterPetCounts,
+// getShelterPetsText and getTelHref (shelters.js), getInitials (profile.js)
 // and getHashParam (router.js). The map uses L, the global object of Leaflet.
 
 // The Leaflet map of the shelter shown now, or null. Kept so the old map can
 // be removed before a new one is made: every visit to the page loads a new
 // map <div>, so a new map is needed each time.
 let shelterMap = null;
-
-// The shelter from the link: "#shelter-details?id=2" -> the shelter with id 2.
-// The same idea as getDetailPet() on pet-details: the id from the link is a
-// string, so it's turned into a number first. undefined when not found.
-function getDetailShelter() {
-  const id = Number(getHashParam("id"));
-  return sampleShelters.find(function (shelter) {
-    return shelter.id === id;
-  });
-}
 
 // "Monday–Friday: 9:00–17:00\nSunday: closed" -> one list item per line.
 // The whole block is hidden when the shelter has no opening hours.
@@ -41,8 +31,8 @@ function renderShelterHours(shelter) {
 // couldn't be loaded from the CDN (then L doesn't exist).
 function renderShelterMap(shelter) {
   const canShowMap = typeof L !== "undefined"
-    && typeof shelter.latitude === "number"
-    && typeof shelter.longitude === "number";
+    && shelter.latitude !== null
+    && shelter.longitude !== null;
   $("#shelterLocation").toggleClass("d-none", !canShowMap);
 
   if (shelterMap !== null) {
@@ -55,7 +45,8 @@ function renderShelterMap(shelter) {
 
   // Leaflet uses [latitude, longitude]; 15 = zoomed in to street level.
   // scrollWheelZoom: false, so scrolling down the page doesn't zoom the map.
-  const position = [shelter.latitude, shelter.longitude];
+  // The API sends DECIMAL columns as text ("43.856300"): Number() first.
+  const position = [Number(shelter.latitude), Number(shelter.longitude)];
   shelterMap = L.map("shelterMap", { scrollWheelZoom: false }).setView(position, 15);
 
   // The map images ("tiles") come from OpenStreetMap. Its rules require
@@ -75,27 +66,23 @@ function renderShelterMap(shelter) {
 
 // The shelter's available pets, as the same cards as on the Pets page
 function renderShelterPets(shelter) {
-  const pets = getAvailableShelterPets(shelter.id);
+  const availablePets = getAvailableShelterPets(shelter.id);
 
   const list = $("#shelterPetList").empty();
-  pets.forEach(function (pet) {
+  availablePets.forEach(function (pet) {
     list.append(createPetCard(pet)); // from pets.js
   });
 
   // "1 dog and 1 cat available", or the empty state when there are none
-  $("#shelterPetsCount").text(pets.length > 0 ? getShelterPetsText(getShelterPetCounts(shelter.id)) : "");
-  $("#shelterPetsEmpty").toggleClass("d-none", pets.length > 0);
+  $("#shelterPetsCount").text(availablePets.length > 0 ? getShelterPetsText(getShelterPetCounts(shelter.id)) : "");
+  $("#shelterPetsEmpty").toggleClass("d-none", availablePets.length > 0);
 }
 
-// Fills the whole page for the shelter in the link, or shows "Shelter not found".
+// Fills the whole page with the shelter from the API.
 // .text() and .attr() put the data in as plain text, never as HTML.
-function renderShelterDetails() {
-  const shelter = getDetailShelter();
-  $("#shelterNotFound").toggleClass("d-none", shelter !== undefined);
-  $("#shelterContent").toggleClass("d-none", shelter === undefined);
-  if (shelter === undefined) {
-    return;
-  }
+function renderShelterDetails(shelter) {
+  $("#shelterNotFound").addClass("d-none");
+  $("#shelterContent").removeClass("d-none");
 
   $("#shelterDetailLogo").text(getInitials(shelter.name)); // "Happy Paws Shelter" -> "HP"
   $("#shelterDetailName").text(shelter.name);
@@ -115,9 +102,25 @@ function renderShelterDetails() {
   renderShelterPets(shelter);
 }
 
-// The router announces every loaded view; fill the page when it's this one
+// The router announces every loaded view. On this one, ask the API for the
+// shelter in the link and its pets (both at once), then fill the page.
+// The id from the link is text ("2"); a missing or unknown id answers 404,
+// which shows "Shelter not found". Any other error goes above the page.
 $(document).on("viewLoaded", function (e, route) {
   if (route === "shelter-details") {
-    renderShelterDetails();
+    const id = Number(getHashParam("id"));
+    const request = $.when(ShelterService.getById(id), ShelterService.getPets(id));
+    loadPageData(request, function (shelterAnswer, petAnswer) { // utils/api.js
+      const shelter = shelterAnswer[0];
+      pets = petAnswer[0];
+      addShelterNames(pets, [shelter]); // they're all this shelter's pets
+      renderShelterDetails(shelter);
+    }, function (xhr) {
+      if (xhr.status === 404) {
+        $("#shelterNotFound").removeClass("d-none");
+      } else {
+        showPageError(xhr);
+      }
+    });
   }
 });

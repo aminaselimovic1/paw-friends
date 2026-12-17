@@ -1,7 +1,7 @@
 <!-- Manage applications view (admin): every adoption application, with
      search and a status filter. "Review" opens a modal where the admin
-     approves or rejects a pending application. Milestone 1 uses sample data
-     (js/manage-applications.js); decisions are kept until the page is reloaded.
+     approves or rejects a pending application. js/manage-applications.js
+     loads the applications from the REST API and sends the review to it.
      The admin dashboard links here with #manage-applications?review=4, which
      opens the review of application 4 straight away. -->
 
@@ -69,15 +69,18 @@
 
   <!-- ===== Review one application =====
        JS fills in the details. Approve and Reject are shown only while the
-       application is pending; a decided one shows who reviewed it. -->
+       application is pending; a decided one shows who reviewed it.
+       A form, so sendForm() (js/auth.js) can disable both buttons while the
+       review is sent and show the backend's error in .form-error. -->
   <div class="modal fade" id="reviewModal" tabindex="-1" aria-labelledby="reviewTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-scrollable">
-      <div class="modal-content">
+      <form id="reviewForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h2 id="reviewTitle" class="modal-title h5"></h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <dl class="row mb-0">
             <dt class="col-sm-4">Applicant</dt>
             <dd id="reviewApplicant" class="col-sm-8"></dd>
@@ -101,10 +104,10 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="outline-button" data-bs-dismiss="modal">Close</button>
-          <button type="button" id="rejectApplication" class="btn btn-danger review-action">Reject</button>
-          <button type="button" id="approveApplication" class="accent-button review-action">Approve</button>
+          <button type="submit" id="rejectApplication" class="btn btn-danger review-action">Reject</button>
+          <button type="submit" id="approveApplication" class="accent-button review-action">Approve</button>
         </div>
-      </div>
+      </form>
     </div>
   </div>
 

@@ -1,13 +1,14 @@
 // Vet dashboard (vets): an overview of the pets in the shelters and their
 // health records: summary numbers, follow-ups, a searchable pet table,
 // recent activity and quick actions.
-// Milestone 1: sample data. From M4 it comes from the REST API through a
-// service file, and the vet comes from the JWT token instead of demoVet.
+// From M4 the data comes from the REST API (the pets, the shelters, every vet
+// record and vaccination, and the vet's own account), and "you" is the
+// logged-in vet from the token (getCurrentUserId() in roles.js).
 //
-// Reuses (all scripts share one global scope): samplePets and
-// capitalizeFirstLetter (pets.js), sampleVetRecords, sampleVaccinations,
-// demoVet and getTodayIsoDate (pet-details.js), formatDate
-// (my-applications.js) and resetForm (auth.js).
+// Reuses (all scripts share one global scope): pets, addShelterNames and
+// capitalizeFirstLetter (pets.js), vetRecords, vaccinations and
+// getTodayIsoDate (pet-details.js), formatDate (my-applications.js),
+// getCurrentUserId (roles.js) and resetForm (auth.js).
 // The two vet forms in vet-dashboard.html are saved by pet-details.js, which
 // then announces "healthRecordSaved"; this file opens them and redraws after.
 
@@ -29,8 +30,9 @@ function formatDays(count) {
   return count + (count === 1 ? " day" : " days");
 }
 
+// A pet from the loaded pets (also used by the admin pages and My applications)
 function findPetById(petId) {
-  return samplePets.find(function (pet) {
+  return pets.find(function (pet) {
     return pet.id === petId;
   });
 }
@@ -51,7 +53,7 @@ function fillPetLink(link, petId) {
 // The pets a shelter vet looks after: every pet still in a shelter
 // (adopted pets have gone home)
 function getPetsInShelters() {
-  return samplePets.filter(function (pet) {
+  return pets.filter(function (pet) {
     return pet.status !== "adopted";
   });
 }
@@ -60,14 +62,14 @@ function getPetsInShelters() {
 // vaccination for. (The data has no "assigned vet", so this is worked out.)
 function isVetPatient(petId) {
   const isByThisVet = function (item) {
-    return item.pet_id === petId && item.vet_id === demoVet.id;
+    return item.pet_id === petId && item.vet_id === getCurrentUserId();
   };
-  return sampleVetRecords.some(isByThisVet) || sampleVaccinations.some(isByThisVet);
+  return vetRecords.some(isByThisVet) || vaccinations.some(isByThisVet);
 }
 
 // The pet's newest vet visit, or undefined when it has none
 function getLatestVisit(petId) {
-  return sampleVetRecords
+  return vetRecords
     .filter(function (record) { return record.pet_id === petId; })
     .sort(function (a, b) { return b.visit_date.localeCompare(a.visit_date); })[0];
 }
@@ -77,7 +79,7 @@ function getLatestVisit(petId) {
 // capitals and spaces at the ends ("rabies " = "Rabies").
 function hasNewerDose(vaccination) {
   const name = vaccination.vaccine_name.trim().toLowerCase();
-  return sampleVaccinations.some(function (other) {
+  return vaccinations.some(function (other) {
     return other.pet_id === vaccination.pet_id
       && other.vaccine_name.trim().toLowerCase() === name
       && other.date_given > vaccination.date_given;
@@ -89,7 +91,7 @@ function hasNewerDose(vaccination) {
 // The most urgent (the earliest date) comes first.
 function getFollowUps() {
   const petsInShelters = getPetsInShelters();
-  return sampleVaccinations
+  return vaccinations
     .filter(function (vaccination) {
       return vaccination.next_due_date
         && getDaysFromToday(vaccination.next_due_date) <= 30
@@ -114,34 +116,34 @@ function getFollowUpPetIds() {
 // How many visits and vaccinations this vet added in the last 30 days
 function countRecentRecordsByVet() {
   const isRecentByThisVet = function (date, vetId) {
-    return vetId === demoVet.id && getDaysFromToday(date) >= -30;
+    return vetId === getCurrentUserId() && getDaysFromToday(date) >= -30;
   };
-  const visits = sampleVetRecords.filter(function (record) {
+  const recentVisits = vetRecords.filter(function (record) {
     return isRecentByThisVet(record.visit_date, record.vet_id);
   });
-  const vaccinations = sampleVaccinations.filter(function (vaccination) {
+  const recentVaccinations = vaccinations.filter(function (vaccination) {
     return isRecentByThisVet(vaccination.date_given, vaccination.vet_id);
   });
-  return visits.length + vaccinations.length;
+  return recentVisits.length + recentVaccinations.length;
 }
 
 // The 5 newest visits and vaccinations together, by any vet, newest first.
 // Both kinds are turned into the same shape first, so they can be sorted together.
 function getRecentActivity() {
-  const visits = sampleVetRecords.map(function (record) {
+  const visits = vetRecords.map(function (record) {
     return {
       kind: "visit", date: record.visit_date, pet_id: record.pet_id,
       vet_id: record.vet_id, vet_name: record.vet_name, text: "Vet visit: " + record.reason
     };
   });
-  const vaccinations = sampleVaccinations.map(function (vaccination) {
+  const givenVaccinations = vaccinations.map(function (vaccination) {
     return {
       kind: "vaccination", date: vaccination.date_given, pet_id: vaccination.pet_id,
       vet_id: vaccination.vet_id, vet_name: vaccination.vet_name,
       text: "Vaccination: " + vaccination.vaccine_name
     };
   });
-  return visits.concat(vaccinations)
+  return visits.concat(givenVaccinations)
     .sort(function (a, b) { return b.date.localeCompare(a.date); })
     .slice(0, 5);
 }
@@ -215,7 +217,7 @@ function createActivityItem(activity) {
   fillPetLink(item.find(".activity-pet"), activity.pet_id);
   item.find(".activity-text").text(activity.text);
   item.find(".activity-date").text(formatDate(activity.date));
-  item.find(".activity-vet").text(activity.vet_id === demoVet.id ? "You" : activity.vet_name);
+  item.find(".activity-vet").text(activity.vet_id === getCurrentUserId() ? "You" : "Dr. " + activity.vet_name);
   return item;
 }
 
@@ -255,11 +257,13 @@ function renderVetPetTable() {
   $("#vetPetEmpty").toggleClass("d-none", shown.length > 0);
 }
 
-// The pets in the "Add a health record" form, by name
+// The pets in the "Add a health record" form, by name. The old options
+// (all but "Choose a pet") go first: the page is loaded again after a save.
 function fillVetRecordPetOptions() {
   const select = $("#vetRecordPet");
+  select.find("option").not(":first").remove();
   getPetsInShelters()
-    .slice() // a copy, so sort() doesn't reorder samplePets
+    .slice() // a copy, so sort() doesn't reorder the pets
     .sort(function (a, b) { return a.name.localeCompare(b.name); })
     .forEach(function (pet) {
       const label = pet.name + " (" + capitalizeFirstLetter(pet.species) + ", " + pet.shelter_name + ")";
@@ -267,14 +271,14 @@ function fillVetRecordPetOptions() {
     });
 }
 
-// The whole dashboard
-function renderVetDashboard() {
+// The whole dashboard. vetAccount is the logged-in vet's account from the API.
+function renderVetDashboard(vetAccount) {
   const followUps = getFollowUps();
   const followUpPetCount = getFollowUpPetIds().length;
 
   // Header: "Welcome back, Dr. Emina Mehić" and today's overview. The name
-  // comes from the vet's account (roles.js), so a change on Profile shows here.
-  $("#vetName").text("Dr. " + getDemoAccount().name);
+  // comes from the vet's account, so a change on Profile shows here.
+  $("#vetName").text("Dr. " + vetAccount.name);
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long", day: "numeric", month: "long", year: "numeric"
   });
@@ -310,13 +314,34 @@ function renderVetDashboard() {
   renderVetPetTable();
 }
 
-// The router announces every loaded view; fill the page when it's this one
+// Asks the API for everything the dashboard shows, all at once: the pets,
+// the shelters (their names), every vet record and vaccination (vets and
+// admins may read them all), and the vet's own account (the name). Called
+// when the page opens and after a health record is saved.
+function loadVetDashboard() {
+  const request = $.when(
+    PetService.getAll(),
+    ShelterService.getAll(),
+    VetRecordService.getAll(),
+    VaccinationService.getAll(),
+    UserService.getById(getCurrentUserId())
+  );
+  loadPageData(request, function (petAnswer, shelterAnswer, recordAnswer, vaccinationAnswer, accountAnswer) {
+    pets = petAnswer[0];
+    addShelterNames(pets, shelterAnswer[0]);
+    vetRecords = recordAnswer[0];
+    vaccinations = vaccinationAnswer[0];
+    fillVetRecordPetOptions();
+    renderVetDashboard(accountAnswer[0]);
+  });
+}
+
+// The router announces every loaded view; load the data when it's this one
 $(document).on("viewLoaded", function (e, route) {
   if (route === "vet-dashboard") {
-    fillVetRecordPetOptions();
     // Visits and vaccinations can't be in the future
     $("#visitDate, #vaccineDateGiven").attr("max", getTodayIsoDate());
-    renderVetDashboard();
+    loadVetDashboard();
   }
 });
 
@@ -348,10 +373,10 @@ $(document).on("click", ".followup-add", function () {
   openVetHealthForm(Number($(this).attr("data-id")), "vaccination", $(this).attr("data-vaccine"));
 });
 
-// A vet form was saved (pet-details.js): redraw the dashboard and say so
+// A vet form was saved (pet-details.js): load the dashboard again and say so
 $(document).on("healthRecordSaved", function (e, message) {
   if (getRouteFromHash() === "vet-dashboard") { // from router.js
-    renderVetDashboard();
+    loadVetDashboard();
     $("#vetSaved").text(message).removeClass("d-none");
   }
 });

@@ -1,7 +1,6 @@
 <!-- Manage shelters view (admin): every shelter, with search, and add /
-     edit / delete in modals. Milestone 1 uses sample data
-     (js/manage-shelters.js); changes are kept until the page is reloaded
-     and show up on the Shelters pages too. -->
+     edit / delete in modals. js/manage-shelters.js loads the shelters from
+     the REST API and sends every change to it. -->
 
 <section class="admin-page py-5">
   <div class="container">
@@ -69,6 +68,8 @@
         </div>
         <div class="modal-body">
           <input type="hidden" id="manageShelterId">
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <div class="row g-3">
             <div class="col-12">
               <label for="shelterFormName" class="form-label">Name</label>
@@ -137,22 +138,27 @@
     </div>
   </div>
 
-  <!-- ===== Delete a shelter: asks first, or explains why it isn't possible ===== -->
+  <!-- ===== Delete a shelter: asks first =====
+       A form, so sendForm() (js/auth.js) can send it and show the backend's
+       error, e.g. why a shelter that still has pets can't be deleted (409). -->
   <div class="modal fade" id="shelterDeleteModal" tabindex="-1" aria-labelledby="shelterDeleteTitle" aria-hidden="true">
     <div class="modal-dialog">
-      <div class="modal-content">
+      <form id="shelterDeleteForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h2 id="shelterDeleteTitle" class="modal-title h5"></h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <!-- The shelter to delete (set by JS) -->
+          <input type="hidden" id="shelterDeleteId">
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <p id="shelterDeleteText" class="mb-0"></p>
         </div>
         <div class="modal-footer">
           <button type="button" class="outline-button" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" id="confirmDeleteShelter" class="btn btn-danger">Delete</button>
+          <button type="submit" class="btn btn-danger">Delete</button>
         </div>
-      </div>
+      </form>
     </div>
   </div>
 

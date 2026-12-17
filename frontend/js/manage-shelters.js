@@ -1,15 +1,14 @@
 // Manage shelters page (admin): every shelter, with search, and add / edit /
 // delete in modals.
-// Milestone 1: sample data, kept until the page is reloaded. The shelters are
-// sampleShelters from shelters.js, so changes show up on the Shelters pages too.
-// From M4 saving and deleting become requests to the REST API.
+// From M4 the shelters (and the pets, for the count per shelter) come from
+// the REST API, and saving and deleting are requests to it.
 //
-// Reuses: sampleShelters (shelters.js), samplePets (pets.js), findShelterById
-// (manage-pets.js), getNextId (admin-dashboard.js) and resetForm (auth.js).
+// Reuses: shelters (shelters.js), pets (pets.js), findShelterById
+// (manage-pets.js), and resetForm, checkTrimmedFields and sendForm (auth.js).
 
 // The pets of this shelter (all statuses)
 function getShelterPets(shelterId) {
-  return samplePets.filter(function (pet) {
+  return pets.filter(function (pet) {
     return pet.shelter_id === shelterId;
   });
 }
@@ -17,7 +16,7 @@ function getShelterPets(shelterId) {
 // The shelters whose name or city contains the search text
 function getFilteredManagedShelters() {
   const search = $("#manageShelterSearch").val().trim().toLowerCase();
-  return sampleShelters.filter(function (shelter) {
+  return shelters.filter(function (shelter) {
     return shelter.name.toLowerCase().includes(search)
       || shelter.city.toLowerCase().includes(search);
   });
@@ -45,23 +44,35 @@ function renderManageShelters() {
     body.append(createManagedShelterRow(shelter));
   });
 
-  const word = sampleShelters.length === 1 ? "shelter" : "shelters";
-  $("#manageShelterCount").text(shown.length === sampleShelters.length
-    ? sampleShelters.length + " " + word
-    : "Showing " + shown.length + " of " + sampleShelters.length + " " + word);
+  const word = shelters.length === 1 ? "shelter" : "shelters";
+  $("#manageShelterCount").text(shown.length === shelters.length
+    ? shelters.length + " " + word
+    : "Showing " + shown.length + " of " + shelters.length + " " + word);
   $("#manageShelterTableWrapper").toggleClass("d-none", shown.length === 0);
   $("#manageShelterEmpty").toggleClass("d-none", shown.length > 0);
+}
+
+// Asks the API for every shelter and every pet (the "Pets" column), both at
+// once, then draws the table. Called when the page opens and after every
+// save or delete.
+function loadManageShelters() {
+  const request = $.when(ShelterService.getAll(), PetService.getAll());
+  loadPageData(request, function (shelterAnswer, petAnswer) { // utils/api.js
+    shelters = shelterAnswer[0];
+    pets = petAnswer[0];
+    renderManageShelters();
+  });
 }
 
 // After a save or delete: the message above the table, and the table again
 function showManageShelterSaved(message) {
   $("#manageShelterSaved").text(message).removeClass("d-none");
-  renderManageShelters();
+  loadManageShelters();
 }
 
 $(document).on("viewLoaded", function (e, route) {
   if (route === "manage-shelters") {
-    renderManageShelters();
+    loadManageShelters();
   }
 });
 
@@ -90,9 +101,11 @@ function openShelterForm(shelter) {
   $("#shelterFormEmail").val(isNew ? "" : shelter.email);
   $("#shelterFormDescription").val(isNew ? "" : shelter.description || "");
   $("#shelterFormHours").val(isNew ? "" : shelter.opening_hours || "");
-  // null (no coordinates) becomes an empty field
-  $("#shelterFormLatitude").val(isNew || shelter.latitude === null ? "" : shelter.latitude);
-  $("#shelterFormLongitude").val(isNew || shelter.longitude === null ? "" : shelter.longitude);
+  // null (no coordinates) becomes an empty field. The API sends the
+  // coordinates as text with 6 decimals ("43.856300"); Number() drops the
+  // extra zeros (43.8563).
+  $("#shelterFormLatitude").val(isNew || shelter.latitude === null ? "" : Number(shelter.latitude));
+  $("#shelterFormLongitude").val(isNew || shelter.longitude === null ? "" : Number(shelter.longitude));
   bootstrap.Modal.getOrCreateInstance(document.getElementById("shelterFormModal")).show();
 }
 
@@ -119,6 +132,7 @@ function checkShelterCoordinates() {
 
 $(document).on("input", "#shelterFormLatitude, #shelterFormLongitude", checkShelterCoordinates);
 
+// "Save": POST /shelters or PUT /shelters/{id}
 $(document).on("submit", "#shelterForm", function (e) {
   e.preventDefault();
   checkTrimmedFields(this); // from auth.js
@@ -128,10 +142,11 @@ $(document).on("submit", "#shelterForm", function (e) {
     return;
   }
 
+  const form = this;
   const id = $("#manageShelterId").val(); // "" for a new shelter
   const latitude = $("#shelterFormLatitude").val();
   const longitude = $("#shelterFormLongitude").val();
-  const values = {
+  const shelter = {
     name: $("#shelterFormName").val().trim(),
     address: $("#shelterFormAddress").val().trim(),
     city: $("#shelterFormCity").val().trim(),
@@ -144,22 +159,12 @@ $(document).on("submit", "#shelterForm", function (e) {
     longitude: longitude === "" ? null : Number(longitude)
   };
 
-  // Demo (M1): saved in sampleShelters. In M4: POST /shelters or PUT /shelters/{id}.
-  if (id === "") {
-    values.id = getNextId(sampleShelters);
-    sampleShelters.push(values);
-    showManageShelterSaved(values.name + " was added.");
-  } else {
-    const shelter = findShelterById(Number(id));
-    Object.assign(shelter, values); // copies every value into the existing shelter
-    // The pets keep a copy of their shelter's name (shelter_name), so update it.
-    // In M4 the API joins the name from the shelters table, so this goes.
-    getShelterPets(shelter.id).forEach(function (pet) {
-      pet.shelter_name = shelter.name;
-    });
-    showManageShelterSaved("Changes to " + values.name + " were saved.");
-  }
-  bootstrap.Modal.getInstance(document.getElementById("shelterFormModal")).hide();
+  const request = id === "" ? ShelterService.create(shelter) : ShelterService.update(Number(id), shelter);
+  const message = id === "" ? shelter.name + " was added." : "Changes to " + shelter.name + " were saved.";
+  sendForm(form, request, function () {
+    bootstrap.Modal.getInstance(document.getElementById("shelterFormModal")).hide();
+    showManageShelterSaved(message);
+  });
 });
 
 // The form closed (saved, Cancel, X or Esc): empty it for next time
@@ -170,31 +175,28 @@ $(document).on("hidden.bs.modal", "#shelterFormModal", function () {
 
 // ---------- Delete ----------
 
-// Opens the delete modal: it asks first, or explains why the shelter can't be
-// deleted (its pets would have no shelter)
+// Opens the delete modal: it asks first. The backend decides whether the
+// shelter can be deleted: not while it still has pets (409). Its message is
+// then shown in the modal.
 $(document).on("click", ".delete-shelter", function () {
   const shelter = findShelterById(Number($(this).attr("data-id")));
-  const petCount = getShelterPets(shelter.id).length;
-  const canDelete = petCount === 0;
-
   $("#shelterDeleteTitle").text("Delete " + shelter.name + "?");
-  $("#shelterDeleteText").text(canDelete
-    ? "This removes " + shelter.name + " from PawFriends. It can't be undone."
-    : shelter.name + " can't be deleted: it still has " + petCount
-      + " pet(s). Move them to another shelter first.");
-  $("#confirmDeleteShelter").attr("data-id", shelter.id).toggleClass("d-none", !canDelete);
+  $("#shelterDeleteText").text("This removes " + shelter.name + " from PawFriends. It can't be undone.");
+  $("#shelterDeleteId").val(shelter.id);
   bootstrap.Modal.getOrCreateInstance(document.getElementById("shelterDeleteModal")).show();
 });
 
-$(document).on("click", "#confirmDeleteShelter", function () {
-  const shelter = findShelterById(Number($(this).attr("data-id")));
-  // Check again: for a shelter with pets the button is only hidden (d-none),
-  // so a script could still click it. From M4 the backend checks this too.
-  if (shelter === undefined || getShelterPets(shelter.id).length > 0) {
-    return;
-  }
-  // splice(index, 1) removes one item from the array at that position
-  sampleShelters.splice(sampleShelters.indexOf(shelter), 1);
-  bootstrap.Modal.getInstance(document.getElementById("shelterDeleteModal")).hide();
-  showManageShelterSaved(shelter.name + " was deleted.");
+// "Delete" in the modal -> DELETE /shelters/{id}
+$(document).on("submit", "#shelterDeleteForm", function (e) {
+  e.preventDefault();
+  const shelter = findShelterById(Number($("#shelterDeleteId").val()));
+  sendForm(this, ShelterService.delete(shelter.id), function () {
+    bootstrap.Modal.getInstance(document.getElementById("shelterDeleteModal")).hide();
+    showManageShelterSaved(shelter.name + " was deleted.");
+  });
+});
+
+// The delete modal closed: hide an error from the last try
+$(document).on("hidden.bs.modal", "#shelterDeleteModal", function () {
+  resetForm(document.getElementById("shelterDeleteForm")); // from auth.js
 });

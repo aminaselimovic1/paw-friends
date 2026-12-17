@@ -1,7 +1,6 @@
 <!-- Manage pets view (admin): every pet (also adopted ones), with search,
-     filters, and add / edit / delete in modals. Milestone 1 uses sample
-     data (js/manage-pets.js); changes are kept until the page is reloaded
-     and show up on the Pets pages too. -->
+     filters, and add / edit / delete in modals. js/manage-pets.js loads the
+     pets from the REST API and sends every change to it. -->
 
 <section class="admin-page py-5">
   <div class="container">
@@ -97,6 +96,8 @@
         </div>
         <div class="modal-body">
           <input type="hidden" id="managePetId">
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <div class="row g-3">
             <div class="col-12">
               <label for="petFormName" class="form-label">Name</label>
@@ -114,6 +115,17 @@
               <label for="petFormBreed" class="form-label">Breed</label>
               <input type="text" class="form-control" id="petFormBreed" maxlength="100" required>
               <div class="invalid-feedback">Enter the breed.</div>
+            </div>
+            <!-- pets.breed_api_id: which breed the breed card on pet details asks the API for -->
+            <div class="col-12">
+              <label for="petFormBreedApiId" class="form-label">
+                Breed id in TheDogAPI / TheCatAPI <span class="text-body-secondary">(optional)</span>
+              </label>
+              <input type="text" class="form-control" id="petFormBreedApiId" maxlength="20"
+                     aria-describedby="petFormBreedApiIdHelp">
+              <div id="petFormBreedApiIdHelp" class="form-text">
+                For the breed card, e.g. 149 (Labrador Retriever) or siam (Siamese). Empty for a mixed breed.
+              </div>
             </div>
             <div class="col-sm-6">
               <label for="petFormSex" class="form-label">Sex</label>
@@ -166,22 +178,28 @@
     </div>
   </div>
 
-  <!-- ===== Delete a pet: asks first, or explains why it isn't possible ===== -->
+  <!-- ===== Delete a pet: asks first =====
+       A form, so sendForm() (js/auth.js) can send it and show the backend's
+       error, e.g. why a pet with applications or health records can't be
+       deleted (409). -->
   <div class="modal fade" id="petDeleteModal" tabindex="-1" aria-labelledby="petDeleteTitle" aria-hidden="true">
     <div class="modal-dialog">
-      <div class="modal-content">
+      <form id="petDeleteForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h2 id="petDeleteTitle" class="modal-title h5"></h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <!-- The pet to delete (set by JS) -->
+          <input type="hidden" id="petDeleteId">
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <p id="petDeleteText" class="mb-0"></p>
         </div>
         <div class="modal-footer">
           <button type="button" class="outline-button" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" id="confirmDeletePet" class="btn btn-danger">Delete</button>
+          <button type="submit" class="btn btn-danger">Delete</button>
         </div>
-      </div>
+      </form>
     </div>
   </div>
 

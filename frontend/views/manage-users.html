@@ -1,6 +1,6 @@
 <!-- Manage users view (admin): every account, with search, a role filter,
-     and add / edit / delete in modals. Milestone 1 uses sample data
-     (js/manage-users.js); changes are kept until the page is reloaded. -->
+     and add / edit / delete in modals. js/manage-users.js loads the accounts
+     from the REST API and sends every change to it. -->
 
 <section class="admin-page py-5">
   <div class="container">
@@ -77,6 +77,8 @@
         </div>
         <div class="modal-body">
           <input type="hidden" id="userId">
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <div class="mb-3">
             <label for="userName" class="form-label">Full name</label>
             <input type="text" class="form-control" id="userName" minlength="2" maxlength="100" required>
@@ -124,22 +126,28 @@
     </div>
   </div>
 
-  <!-- ===== Delete a user: asks first, or explains why it isn't possible ===== -->
+  <!-- ===== Delete a user: asks first =====
+       A form, so sendForm() (js/auth.js) can send it and show the backend's
+       error, e.g. "You can't delete your own account." (403) or why an
+       account with applications or health records can't be deleted (409). -->
   <div class="modal fade" id="userDeleteModal" tabindex="-1" aria-labelledby="userDeleteTitle" aria-hidden="true">
     <div class="modal-dialog">
-      <div class="modal-content">
+      <form id="userDeleteForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h2 id="userDeleteTitle" class="modal-title h5"></h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <!-- The user to delete (set by JS) -->
+          <input type="hidden" id="userDeleteId">
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
           <p id="userDeleteText" class="mb-0"></p>
         </div>
         <div class="modal-footer">
           <button type="button" class="outline-button" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" id="confirmDeleteUser" class="btn btn-danger">Delete</button>
+          <button type="submit" class="btn btn-danger">Delete</button>
         </div>
-      </div>
+      </form>
     </div>
   </div>
 

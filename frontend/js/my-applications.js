@@ -1,74 +1,32 @@
 // My applications page (user only).
-// Milestone 1: sample data instead of the backend. From M4 the same list
-// comes from the REST API (through a service file), and this array goes.
+// From M4 the user's applications come from the REST API
+// (services/adoption-application-service.js), with the pets and shelters for
+// the cards' names and photos.
 //
-// Reuses: demoUserId (manage-users.js) and samplePets (pets.js).
+// Reuses: pets and addShelterNames (pets.js), shelters (shelters.js) and
+// getCurrentUserId (roles.js).
 
-// Every adoption application, from every user: the same columns as the
-// planned adoption_applications table. This page shows only the logged-in
-// user's (demoUserId, id 7: Lejla); the admin pages show and review all of
-// them (manage-applications.js), so a decision there shows up here too.
-// reviewed_by = the id of the admin who decided (null while pending).
-const sampleAdoptionApplications = [
-  {
-    id: 1, pet_id: 2, user_id: 7, status: "pending", reviewed_by: null, created_at: "2026-10-12",
-    message: "I work from home and have a quiet flat, which would suit a calm cat like Luna."
-  },
-  {
-    id: 2, pet_id: 3, user_id: 7, status: "pending", reviewed_by: null, created_at: "2026-10-05",
-    message: "We have a garden and two children who would love to take Rocky on walks."
-  },
-  {
-    id: 3, pet_id: 1, user_id: 7, status: "rejected", reviewed_by: 1, created_at: "2026-09-28",
-    message: "Max looks like the perfect running partner for me."
-  },
-  {
-    id: 4, pet_id: 11, user_id: 3, status: "approved", reviewed_by: 1, created_at: "2026-08-20",
-    message: "Our family has had cocker spaniels before and we have a big garden."
-  },
-  {
-    id: 5, pet_id: 12, user_id: 5, status: "approved", reviewed_by: 1, created_at: "2026-09-10",
-    message: "Coco would be our first cat, and we've prepared a cosy corner for her."
-  },
-  {
-    id: 6, pet_id: 8, user_id: 6, status: "pending", reviewed_by: null, created_at: "2026-10-08",
-    message: "I live alone in a calm flat and I'm patient with shy animals."
-  },
-  {
-    id: 7, pet_id: 9, user_id: 8, status: "pending", reviewed_by: null, created_at: "2026-10-10",
-    message: "I'm retired and can give Charlie short walks and lots of company."
-  },
-  {
-    id: 8, pet_id: 10, user_id: 3, status: "pending", reviewed_by: null, created_at: "2026-10-14",
-    message: "Mia would have plenty of shelves to climb in our house."
-  },
-  {
-    id: 9, pet_id: 2, user_id: 8, status: "pending", reviewed_by: null, created_at: "2026-10-13",
-    message: null
-  },
-  {
-    id: 10, pet_id: 4, user_id: 6, status: "rejected", reviewed_by: 1, created_at: "2026-09-15",
-    message: "I'd like a puppy, but I work long hours."
-  }
-];
+// The adoption applications the open page loaded: the logged-in user's here,
+// every user's on the admin pages (manage-applications.js), one pet's on pet
+// details (for the admin's status warning). Same fields as the
+// adoption_applications table. reviewed_by = the id of the admin who decided
+// (null while pending); created_at is "YYYY-MM-DD HH:MM:SS".
+let applications = [];
 
-// The logged-in user's applications, newest first, with the pet's name, photo
-// and shelter added from samplePets (in M4 the API returns them like this)
+// The user's applications (the API sends them newest first), with the pet's
+// name, photo and shelter added from the loaded pets
 function getMyApplications() {
-  return sampleAdoptionApplications
-    .filter(function (application) { return application.user_id === demoUserId; })
-    .sort(function (a, b) { return b.created_at.localeCompare(a.created_at); })
-    .map(function (application) {
-      const foundPet = samplePets.find(function (p) { return p.id === application.pet_id; });
-      // A pet that no longer exists gets a placeholder, so the card can still be shown
-      const pet = foundPet || { name: "Unknown pet", photo_url: null, shelter_name: "Unknown" };
-      return {
-        id: application.id, pet_id: application.pet_id, status: application.status,
-        created_at: application.created_at, pet_name: pet.name,
-        pet_photo_url: pet.photo_url, shelter_name: pet.shelter_name,
-        pet_exists: foundPet !== undefined
-      };
-    });
+  return applications.map(function (application) {
+    const foundPet = findPetById(application.pet_id); // vet-dashboard.js
+    // A pet that no longer exists gets a placeholder, so the card can still be shown
+    const pet = foundPet || { name: "Unknown pet", photo_url: null, shelter_name: "Unknown" };
+    return {
+      id: application.id, pet_id: application.pet_id, status: application.status,
+      created_at: application.created_at, pet_name: pet.name,
+      pet_photo_url: pet.photo_url, shelter_name: pet.shelter_name,
+      pet_exists: foundPet !== undefined
+    };
+  });
 }
 
 // Text and Bootstrap colour class for each status badge
@@ -78,11 +36,13 @@ const statusBadges = {
   rejected: { label: "Rejected", cssClass: "text-bg-danger" }
 };
 
-// "2026-10-12" -> "12 October 2026".
+// "2026-10-12" -> "12 October 2026". A DATETIME from the API
+// ("2026-10-12 09:30:00", created_at) gives the same: only the first 10
+// characters, the date, are used.
 // "T00:00:00" makes it local time; without it the date is read as UTC
 // midnight and can show the day before in some time zones.
 function formatDate(isoDate) {
-  return new Date(isoDate + "T00:00:00").toLocaleDateString("en-GB", {
+  return new Date(isoDate.substring(0, 10) + "T00:00:00").toLocaleDateString("en-GB", {
     day: "numeric", month: "long", year: "numeric"
   });
 }
@@ -151,10 +111,22 @@ function renderApplications() {
   }
 }
 
-// The router announces every loaded view; draw the cards when it's this one
+// The router announces every loaded view. On this one, ask the API for the
+// logged-in user's applications (the id from the token), the pets and the
+// shelters, all at once, then draw the cards.
 $(document).on("viewLoaded", function (e, route) {
   if (route === "my-applications") {
-    renderApplications();
+    const request = $.when(
+      AdoptionApplicationService.getByUserId(getCurrentUserId()),
+      PetService.getAll(),
+      ShelterService.getAll()
+    );
+    loadPageData(request, function (applicationAnswer, petAnswer, shelterAnswer) { // utils/api.js
+      applications = applicationAnswer[0];
+      pets = petAnswer[0];
+      addShelterNames(pets, shelterAnswer[0]);
+      renderApplications();
+    });
   }
 });
 
