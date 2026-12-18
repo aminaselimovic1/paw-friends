@@ -171,6 +171,8 @@ The app must be opened through Apache (`http://localhost/...`), not by double-cl
 
 Login and register answer with the account and a **token** (JWT). Every protected request sends it in the header `Authorization: Bearer <token>`. The frontend keeps the token in `localStorage` and sends it automatically.
 
+**A token can't be taken back before it expires.** The backend checks a token only by its signature, without asking the database (the usual JWT approach, as in Reading 07). So a token keeps the role it was issued with for its 24 hours: if an admin changes someone's role or deletes their account, a token they got before still works until it expires, and logging out only removes it from that browser. Applying to adopt, reviewing an application and adding a health record also check the account's current role in the database. Closing this gap would need a list of revoked tokens, or reading the account from the database on every request.
+
 | Who | What they may do |
 |---|---|
 | **Everyone** (no token) | register, log in, see pets, pet details, breed info, shelters and a shelter's pets |
