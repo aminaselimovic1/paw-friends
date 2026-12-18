@@ -86,7 +86,8 @@
 
   <!-- ===== Add / edit a pet (one modal for both) =====
        #managePetId is empty for a new pet, or the id of the pet being edited.
-       Photos can't be uploaded yet: new pets get "Photo coming soon". -->
+       Photos can't be uploaded: the form takes the photo's address (optional;
+       without one the pet shows "Photo coming soon"). -->
   <div class="modal fade" id="petFormModal" tabindex="-1" aria-labelledby="petFormTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-scrollable">
       <form id="petForm" class="modal-content" novalidate>
@@ -167,6 +168,17 @@
                 Description <span class="text-body-secondary">(optional)</span>
               </label>
               <textarea class="form-control" id="petFormDescription" rows="3" maxlength="500"></textarea>
+            </div>
+            <!-- pets.photo_url -->
+            <div class="col-12">
+              <label for="petFormPhotoUrl" class="form-label">
+                Photo address <span class="text-body-secondary">(optional)</span>
+              </label>
+              <input type="text" class="form-control" id="petFormPhotoUrl" maxlength="255"
+                     aria-describedby="petFormPhotoUrlHelp">
+              <div id="petFormPhotoUrlHelp" class="form-text">
+                A link to the photo (https://…) or a file in the app, e.g. assets/images/pet-max.jpg. Empty shows "Photo coming soon".
+              </div>
             </div>
           </div>
         </div>

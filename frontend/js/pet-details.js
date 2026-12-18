@@ -7,7 +7,7 @@
 // petStatusBadges, capitalizeFirstLetter, getPetAgeInMonths, formatPetAge,
 // addShelterNames (pets.js), applications and formatDate (my-applications.js),
 // resetForm, checkTrimmedFields and sendForm (auth.js), getHashParam
-// (router.js) and getRole (roles.js).
+// (router.js), getRole and getCurrentUserId (roles.js).
 
 // The pet shown now, as the API returned it (plus shelter_name), or null
 let detailPet = null;
@@ -37,6 +37,13 @@ function fillHealthLine(item, selector, value) {
   }
 }
 
+// Edit and Delete under a health record are only for the vet who wrote it and
+// for admins. The backend checks it too (403); hiding them is for convenience.
+function canChangeHealthItem(healthItem) {
+  const role = getRole();
+  return role === "admin" || (role === "vet" && healthItem.vet_id === getCurrentUserId());
+}
+
 // One vaccination, made from the <template> in pet-details.html.
 // .text() puts the data in as plain text, never as HTML.
 function createVaccinationItem(vaccination) {
@@ -46,18 +53,33 @@ function createVaccinationItem(vaccination) {
   fillHealthLine(item, ".vaccination-due",
     vaccination.next_due_date ? formatDate(vaccination.next_due_date) : null);
   item.find(".vaccination-vet").text("Dr. " + vaccination.vet_name);
+  item.find(".health-item-actions").toggleClass("d-none", !canChangeHealthItem(vaccination));
+  item.find(".edit-vaccination")
+    .attr("data-id", vaccination.id)
+    .attr("aria-label", "Edit the " + vaccination.vaccine_name + " vaccination");
+  item.find(".delete-vaccination")
+    .attr("data-id", vaccination.id)
+    .attr("aria-label", "Delete the " + vaccination.vaccine_name + " vaccination");
   return item;
 }
 
 // One vet visit, made from the <template> in pet-details.html
 function createVetRecordItem(record) {
   const item = $($("#vetRecordTemplate").html());
-  item.find(".record-date").text(formatDate(record.visit_date));
+  const visitDate = formatDate(record.visit_date);
+  item.find(".record-date").text(visitDate);
   item.find(".record-reason").text(record.reason);
   fillHealthLine(item, ".record-diagnosis", record.diagnosis);
   fillHealthLine(item, ".record-treatment", record.treatment);
   fillHealthLine(item, ".record-notes", record.notes);
   item.find(".record-vet").text("Dr. " + record.vet_name);
+  item.find(".health-item-actions").toggleClass("d-none", !canChangeHealthItem(record));
+  item.find(".edit-vet-record")
+    .attr("data-id", record.id)
+    .attr("aria-label", "Edit the vet visit on " + visitDate);
+  item.find(".delete-vet-record")
+    .attr("data-id", record.id)
+    .attr("aria-label", "Delete the vet visit on " + visitDate);
   return item;
 }
 
@@ -291,13 +313,19 @@ function getHealthFormPetName(form) {
 }
 
 // Whenever a modal closes (saved, Cancel, X, Esc or a click outside it):
-// empty its form, so it opens clean next time
+// empty its form, so it opens clean next time. A vet form that Edit opened
+// becomes an "Add" form again. form.reset() doesn't empty hidden fields that
+// JS has filled, so the record's id is emptied here.
 $(document).on("hidden.bs.modal", ".pet-modal", function () {
   resetForm($(this).find("form")[0]); // from auth.js
+  $(this).find(".health-record-id").val("");
+  $(this).find(".health-form-verb").text("Add");
 });
 
 // Vet: "Add vet record" -> POST /vet-records. The vet is the logged-in vet:
 // the backend takes it from the token, so it's not sent.
+// Opened by a record's Edit, the hidden #vetRecordId has the record's id, and
+// the form sends PUT /vet-records/{id} instead (the record keeps its vet).
 // Optional fields left empty are sent as null ("" || null -> null).
 $(document).on("submit", "#vetRecordForm", function (e) {
   e.preventDefault();
@@ -316,8 +344,12 @@ $(document).on("submit", "#vetRecordForm", function (e) {
     treatment: $("#visitTreatment").val().trim() || null,
     notes: $("#visitNotes").val().trim() || null
   };
-  sendForm(form, VetRecordService.create(record), function () {
-    finishHealthForm(form, "Vet record added for " + getHealthFormPetName(form) + ".");
+  const id = $("#vetRecordId").val(); // "" for a new record
+  const request = id === "" ? VetRecordService.create(record) : VetRecordService.update(Number(id), record);
+  const message = (id === "" ? "Vet record added for " : "Vet record updated for ")
+    + getHealthFormPetName(form) + ".";
+  sendForm(form, request, function () {
+    finishHealthForm(form, message);
   });
 });
 
@@ -333,7 +365,8 @@ function checkNextDueDate() {
 
 $(document).on("input", "#vaccineDateGiven, #vaccineNextDue", checkNextDueDate);
 
-// Vet: "Add vaccination" -> POST /vaccinations (the vet from the token)
+// Vet: "Add vaccination" -> POST /vaccinations (the vet from the token).
+// Opened by a vaccination's Edit: PUT /vaccinations/{id} (#vaccinationId).
 $(document).on("submit", "#vaccinationForm", function (e) {
   e.preventDefault();
   checkTrimmedFields(this);
@@ -350,8 +383,88 @@ $(document).on("submit", "#vaccinationForm", function (e) {
     date_given: $("#vaccineDateGiven").val(),
     next_due_date: $("#vaccineNextDue").val() || null
   };
-  sendForm(form, VaccinationService.create(vaccination), function () {
-    finishHealthForm(form, "Vaccination added for " + getHealthFormPetName(form) + ".");
+  const id = $("#vaccinationId").val(); // "" for a new vaccination
+  const request = id === "" ? VaccinationService.create(vaccination) : VaccinationService.update(Number(id), vaccination);
+  const message = (id === "" ? "Vaccination added for " : "Vaccination updated for ")
+    + getHealthFormPetName(form) + ".";
+  sendForm(form, request, function () {
+    finishHealthForm(form, message);
+  });
+});
+
+
+// ---------- Edit and delete a health record (the vet who wrote it, or an admin) ----------
+
+// A vet record or vaccination of this page, by its id
+function findHealthItem(list, id) {
+  return list.find(function (healthItem) {
+    return healthItem.id === id;
+  });
+}
+
+// Opens a vet form as an edit: "Edit" in the title and the record's id in the
+// hidden field, so the form sends PUT instead of POST. Closing the modal makes
+// it an "Add" form again (the hidden.bs.modal handler above).
+function openHealthEditForm(modalId, id) {
+  const modal = $("#" + modalId);
+  modal.find(".health-form-verb").text("Edit");
+  modal.find(".health-record-id").val(id);
+  bootstrap.Modal.getOrCreateInstance(modal[0]).show();
+}
+
+// "Edit" under a vet visit: the "Add vet record" form, filled in
+$(document).on("click", ".edit-vet-record", function () {
+  const record = findHealthItem(vetRecords, Number($(this).attr("data-id")));
+  $("#visitDate").val(record.visit_date);
+  $("#visitReason").val(record.reason);
+  $("#visitDiagnosis").val(record.diagnosis || "");
+  $("#visitTreatment").val(record.treatment || "");
+  $("#visitNotes").val(record.notes || "");
+  openHealthEditForm("vetRecordModal", record.id);
+});
+
+// "Edit" under a vaccination: the "Add vaccination" form, filled in
+$(document).on("click", ".edit-vaccination", function () {
+  const vaccination = findHealthItem(vaccinations, Number($(this).attr("data-id")));
+  $("#vaccineName").val(vaccination.vaccine_name);
+  $("#vaccineDateGiven").val(vaccination.date_given);
+  $("#vaccineNextDue").val(vaccination.next_due_date || "");
+  openHealthEditForm("vaccinationModal", vaccination.id);
+});
+
+// "Delete" asks first, in a modal. kind is "record" or "vaccination".
+function openHealthDeleteForm(kind, id, title, text) {
+  $("#healthDeleteKind").val(kind);
+  $("#healthDeleteId").val(id);
+  $("#healthDeleteTitle").text(title);
+  $("#healthDeleteText").text(text);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById("healthDeleteModal")).show();
+}
+
+$(document).on("click", ".delete-vet-record", function () {
+  const record = findHealthItem(vetRecords, Number($(this).attr("data-id")));
+  openHealthDeleteForm("record", record.id, "Delete this vet record?",
+    "The visit on " + formatDate(record.visit_date) + " (" + record.reason + ") will be removed from "
+    + detailPet.name + "'s health history. It can't be undone.");
+});
+
+$(document).on("click", ".delete-vaccination", function () {
+  const vaccination = findHealthItem(vaccinations, Number($(this).attr("data-id")));
+  openHealthDeleteForm("vaccination", vaccination.id, "Delete this vaccination?",
+    "The " + vaccination.vaccine_name + " vaccination given on " + formatDate(vaccination.date_given)
+    + " will be removed from " + detailPet.name + "'s health history. It can't be undone.");
+});
+
+// "Delete" in the modal -> DELETE /vet-records/{id} or /vaccinations/{id}.
+// finishHealthForm() closes it, reloads the health history and says so.
+$(document).on("submit", "#healthDeleteForm", function (e) {
+  e.preventDefault();
+  const form = this;
+  const id = Number($("#healthDeleteId").val());
+  const isRecord = $("#healthDeleteKind").val() === "record";
+  const request = isRecord ? VetRecordService.delete(id) : VaccinationService.delete(id);
+  sendForm(form, request, function () {
+    finishHealthForm(form, isRecord ? "Vet record deleted." : "Vaccination deleted.");
   });
 });
 
@@ -375,10 +488,12 @@ $(document).on("show.bs.modal", "#editPetModal", function () {
   $("#editPetStatus").val(pet.status);
   updateEditPetStatusWarning();
   $("#editPetDescription").val(pet.description || "");
+  $("#editPetPhotoUrl").val(pet.photo_url || "");
 });
 
 // Admin: "Save changes" -> PUT /pets/{id}. The form has no shelter field, so
-// the pet's shelter is sent as it is. photo_url isn't sent: the backend keeps it.
+// the pet's shelter is sent as it is. An empty photo address is sent as null
+// (the page then shows "Photo coming soon").
 $(document).on("submit", "#editPetForm", function (e) {
   e.preventDefault();
   checkTrimmedFields(this);
@@ -397,7 +512,8 @@ $(document).on("submit", "#editPetForm", function (e) {
     sex: $("#editPetSex").val(),
     birth_date: $("#editPetBirthDate").val(),
     status: $("#editPetStatus").val(),
-    description: $("#editPetDescription").val().trim() || null
+    description: $("#editPetDescription").val().trim() || null,
+    photo_url: $("#editPetPhotoUrl").val().trim() || null
   };
   sendForm(form, PetService.update(detailPet.id, pet), function () {
     finishDetailForm(form, "Pet details saved.");

@@ -134,6 +134,7 @@ function openPetForm(pet) {
   $("#petFormStatus").val(isNew ? "available" : pet.status);
   updatePetFormStatusWarning();
   $("#petFormDescription").val(isNew ? "" : pet.description || "");
+  $("#petFormPhotoUrl").val(isNew ? "" : pet.photo_url || "");
   bootstrap.Modal.getOrCreateInstance(document.getElementById("petFormModal")).show();
 }
 
@@ -153,8 +154,8 @@ $(document).on("click", ".edit-pet", function () {
   openPetForm(findPetById(Number($(this).attr("data-id"))));
 });
 
-// "Save": POST /pets or PUT /pets/{id}. photo_url isn't in the form: a new
-// pet has none ("Photo coming soon"), and on an edit the backend keeps it.
+// "Save": POST /pets or PUT /pets/{id}. An empty photo address is sent as
+// null: the pet then shows "Photo coming soon".
 $(document).on("submit", "#petForm", function (e) {
   e.preventDefault();
   checkTrimmedFields(this); // from auth.js
@@ -174,7 +175,8 @@ $(document).on("submit", "#petForm", function (e) {
     sex: $("#petFormSex").val(),
     birth_date: $("#petFormBirthDate").val(),
     status: $("#petFormStatus").val(),
-    description: $("#petFormDescription").val().trim() || null
+    description: $("#petFormDescription").val().trim() || null,
+    photo_url: $("#petFormPhotoUrl").val().trim() || null
   };
 
   const request = id === "" ? PetService.create(pet) : PetService.update(Number(id), pet);

@@ -31,7 +31,8 @@ Flight::group('', function () {
 
 }, [new AuthMiddleware()]);
 
-// ---------- Vets and admins: all vaccinations (the vet dashboard) ----------
+// ---------- Vets and admins: all vaccinations (the vet dashboard), and change ----------
+// ---------- or delete one (a vet only the ones they gave, an admin any) ----------
 Flight::group('', function () {
 
     // GET /vaccinations                    all vaccinations
@@ -39,23 +40,10 @@ Flight::group('', function () {
         Flight::json(Flight::vaccinationService()->getAll());
     });
 
-}, [new AuthMiddleware(), new RoleMiddleware(['vet', 'admin'])]);
-
-// ---------- Vets only: write; change or delete only your own vaccinations ----------
-Flight::group('', function () {
-
-    // POST /vaccinations                   create; JSON in the body (the vet from the token)
-    Flight::route('POST /vaccinations', function () {
-        $data = Flight::request()->data->getData();
-        $vetId = Flight::get('user')['id'];
-        Flight::json(Flight::vaccinationService()->create($data, $vetId), 201);
-    });
-
     // PUT /vaccinations/1                  update; JSON in the body (403 if another vet gave it)
     Flight::route('PUT /vaccinations/@id:[0-9]+', function ($id) {
         $data = Flight::request()->data->getData();
-        $vetId = Flight::get('user')['id'];
-        $vaccination = Flight::vaccinationService()->update((int) $id, $data, $vetId);
+        $vaccination = Flight::vaccinationService()->update((int) $id, $data, Flight::get('user'));
         if ($vaccination === null) {
             Flight::json(['error' => 'Vaccination not found'], 404);
             return;
@@ -65,12 +53,23 @@ Flight::group('', function () {
 
     // DELETE /vaccinations/1               delete (403 if another vet gave it)
     Flight::route('DELETE /vaccinations/@id:[0-9]+', function ($id) {
-        $vetId = Flight::get('user')['id'];
-        if (!Flight::vaccinationService()->deleteOwn((int) $id, $vetId)) {
+        if (!Flight::vaccinationService()->deleteIfAllowed((int) $id, Flight::get('user'))) {
             Flight::json(['error' => 'Vaccination not found'], 404);
             return;
         }
         Flight::json(['message' => 'Vaccination deleted']);
+    });
+
+}, [new AuthMiddleware(), new RoleMiddleware(['vet', 'admin'])]);
+
+// ---------- Vets only: write a new vaccination ----------
+Flight::group('', function () {
+
+    // POST /vaccinations                   create; JSON in the body (the vet from the token)
+    Flight::route('POST /vaccinations', function () {
+        $data = Flight::request()->data->getData();
+        $vetId = Flight::get('user')['id'];
+        Flight::json(Flight::vaccinationService()->create($data, $vetId), 201);
     });
 
 }, [new AuthMiddleware(), new RoleMiddleware(['vet'])]);

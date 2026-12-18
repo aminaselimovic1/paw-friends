@@ -41,9 +41,11 @@ class VaccinationService extends BaseService
     }
 
     // PUT replaces the whole vaccination, so it's validated like create().
-    // Only the vet who gave it (403 otherwise).
+    // $currentUser is the logged-in user from the token: the vet who gave the
+    // vaccination, or an admin (403 otherwise). The vaccination keeps the vet
+    // who gave it, also when an admin edits it.
     // Returns null if the vaccination doesn't exist (the route answers 404).
-    public function update(int $id, array $data, int $vetId): ?array
+    public function update(int $id, array $data, array $currentUser): ?array
     {
         $vaccination = $this->getById($id);
 
@@ -51,16 +53,16 @@ class VaccinationService extends BaseService
             return null;
         }
 
-        $this->checkGivenBy($vaccination, $vetId);
-        $vaccination = $this->validate($data, $vetId);
+        $this->checkCanChange($vaccination, $currentUser);
+        $vaccination = $this->validate($data, $vaccination['vet_id']);
         $this->dao->update($id, $vaccination);
 
         return $this->dao->getById($id);
     }
 
-    // DELETE: only the vet who gave it (403 otherwise). False if the
+    // DELETE: the vet who gave it, or an admin (403 otherwise). False if the
     // vaccination doesn't exist (the route answers 404).
-    public function deleteOwn(int $id, int $vetId): bool
+    public function deleteIfAllowed(int $id, array $currentUser): bool
     {
         $vaccination = $this->getById($id);
 
@@ -68,18 +70,18 @@ class VaccinationService extends BaseService
             return false;
         }
 
-        $this->checkGivenBy($vaccination, $vetId);
+        $this->checkCanChange($vaccination, $currentUser);
 
         return $this->delete($id);
     }
 
     // Rule: a vaccination belongs to the vet who gave it, so no other vet
-    // changes or deletes it
-    private function checkGivenBy(array $vaccination, int $vetId): void
+    // changes or deletes it. An admin may (to correct or remove a wrong one).
+    private function checkCanChange(array $vaccination, array $currentUser): void
     {
-        if ($vaccination['vet_id'] !== $vetId) {
+        if ($currentUser['role'] !== 'admin' && $vaccination['vet_id'] !== $currentUser['id']) {
             throw new ForbiddenException(
-                'Only the vet who gave this vaccination can change or delete it.'
+                'Only the vet who gave this vaccination or an admin can change or delete it.'
             );
         }
     }
@@ -97,8 +99,10 @@ class VaccinationService extends BaseService
             );
         }
 
-        // Rule: the vet must be a vet. RoleMiddleware already answers 403
-        // to a non-vet; this stays for a token whose role has changed since.
+        // Rule: the vet must be a vet (on create the logged-in vet, on update
+        // the vet who gave the vaccination). On create RoleMiddleware already
+        // answers 403 to a non-vet; this stays for a token whose role has
+        // changed since.
         $vet = $this->userDao->getById($vetId);
 
         if ($vet === null) {

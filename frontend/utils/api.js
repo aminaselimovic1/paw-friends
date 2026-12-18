@@ -34,19 +34,23 @@ function removeToken() {
 // answer 401. Returns null if there's no token, it's broken, or it has expired.
 function getTokenPayload() {
   const token = getToken();
+
   if (token === null) {
     return null;
   }
+
   try {
     // base64url uses - and _ where base64 uses + and /; atob() reads base64.
     // (PHP writes the JSON with only ASCII characters, so atob() is enough.)
     const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     const payload = JSON.parse(atob(base64));
+
     // exp is in seconds, Date.now() in milliseconds
     if (payload.exp * 1000 <= Date.now()) {
       removeToken(); // expired: the backend would refuse it anyway
       return null;
     }
+
     return payload;
   } catch (error) {
     removeToken(); // not a token we can read
@@ -62,6 +66,7 @@ function getTokenPayload() {
 // When there's a token, it's sent as "Authorization: Bearer <token>".
 function apiRequest(method, path, data) {
   const token = getToken();
+
   return $.ajax({
     url: API_BASE_URL + path,
     method: method,
@@ -71,12 +76,15 @@ function apiRequest(method, path, data) {
     headers: token === null ? {} : { Authorization: "Bearer " + token }
   }).fail(function (xhr) {
     // 401 although a token was sent: it has expired or is no longer valid.
-    // Log out and ask for the login again, then come back to this page.
-    // (A wrong password at login also gives 401, but no token is sent then,
-    // so the login form shows that error itself.)
-    if (xhr.status === 401 && token !== null) {
+    // Only log out if the rejected token is still the current token.
+    // This prevents multiple simultaneous 401 responses from redirecting
+    // to the login page more than once and corrupting the return address.
+    // A wrong password at login also gives 401, but no token is sent then,
+    // so the login form shows that error itself.
+    if (xhr.status === 401 && token !== null && getToken() === token) {
       removeToken();
       showLinksFor("guest"); // from js/roles.js
+
       const page = window.location.hash.substring(1);
       window.location.hash = "#login?next=" + encodeURIComponent(page);
     }
@@ -90,6 +98,7 @@ function getErrorMessage(xhr) {
   if (xhr.responseJSON && xhr.responseJSON.error) {
     return xhr.responseJSON.error;
   }
+
   return "Something went wrong. Please try again later.";
 }
 
@@ -113,6 +122,7 @@ function showPageError(xhr) {
 // old data into the page you're on now.
 function loadPageData(request, onSuccess, onError) {
   const hash = window.location.hash;
+
   request
     .done(function (...answers) {
       if (window.location.hash === hash) {
@@ -123,6 +133,7 @@ function loadPageData(request, onSuccess, onError) {
       if (window.location.hash !== hash) {
         return;
       }
+
       if (onError) {
         onError(xhr);
       } else {

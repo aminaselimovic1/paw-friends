@@ -36,38 +36,41 @@ class VetRecordService extends BaseService
     }
 
     // PUT replaces the whole record, so it's validated like create().
-    // Only the vet who wrote it (403 otherwise).
+    // $currentUser is the logged-in user from the token: the vet who wrote the
+    // record, or an admin (403 otherwise). The record keeps the vet who wrote
+    // it, also when an admin edits it.
     // Returns null if the record doesn't exist (the route answers 404).
-    public function update(int $id, array $data, int $vetId): ?array
+    public function update(int $id, array $data, array $currentUser): ?array
     {
         $record = $this->getById($id);
         if ($record === null) {
             return null;
         }
-        $this->checkWrittenBy($record, $vetId);
-        $record = $this->validate($data, $vetId);
+        $this->checkCanChange($record, $currentUser);
+        $record = $this->validate($data, $record['vet_id']);
         $this->dao->update($id, $record);
         return $this->dao->getById($id);
     }
 
-    // DELETE: only the vet who wrote it (403 otherwise). False if the record
-    // doesn't exist (the route answers 404).
-    public function deleteOwn(int $id, int $vetId): bool
+    // DELETE: the vet who wrote it, or an admin (403 otherwise). False if the
+    // record doesn't exist (the route answers 404).
+    public function deleteIfAllowed(int $id, array $currentUser): bool
     {
         $record = $this->getById($id);
         if ($record === null) {
             return false;
         }
-        $this->checkWrittenBy($record, $vetId);
+        $this->checkCanChange($record, $currentUser);
         return $this->delete($id);
     }
 
     // Rule: a visit's notes belong to the vet who wrote them, so no other
-    // vet changes or deletes them
-    private function checkWrittenBy(array $record, int $vetId): void
+    // vet changes or deletes them. An admin may (to correct or remove a
+    // wrong record).
+    private function checkCanChange(array $record, array $currentUser): void
     {
-        if ($record['vet_id'] !== $vetId) {
-            throw new ForbiddenException('Only the vet who wrote this record can change or delete it.');
+        if ($currentUser['role'] !== 'admin' && $record['vet_id'] !== $currentUser['id']) {
+            throw new ForbiddenException('Only the vet who wrote this record or an admin can change or delete it.');
         }
     }
 
@@ -81,8 +84,10 @@ class VetRecordService extends BaseService
             throw new InvalidArgumentException("Pet $petId doesn't exist.");
         }
 
-        // Rule: the vet must be a vet. RoleMiddleware already answers 403 to a
-        // non-vet; this stays for a token whose role has changed since.
+        // Rule: the vet must be a vet (on create the logged-in vet, on update
+        // the vet who wrote the record). On create RoleMiddleware already
+        // answers 403 to a non-vet; this stays for a token whose role has
+        // changed since.
         $vet = $this->userDao->getById($vetId);
         if ($vet === null) {
             throw new InvalidArgumentException("User $vetId doesn't exist.");

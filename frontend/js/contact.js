@@ -1,4 +1,4 @@
-// Contact form (Milestone 1: there is no backend yet, so nothing is sent).
+// Contact form (demo only: messages are not sent to the backend).
 // Bound to document because the router loads the form later ("event delegation").
 
 $(document).on("submit", "#contactForm", function (e) {
@@ -8,11 +8,15 @@ $(document).on("submit", "#contactForm", function (e) {
 
   // was-validated makes Bootstrap show the red/green styles and the errors
   $(this).addClass("was-validated");
+
   if (!this.checkValidity()) {
     return; // invalid: stop here, the errors are shown
   }
 
-  // Demo (M1): in a later milestone the message goes to the backend.
+  // Demo only: the form is validated, but no message is sent or saved.
   resetForm(this); // from auth.js: empties the form and removes the styles
-  $("#contactSuccess").removeClass("d-none");
+
+  $("#contactSuccess")
+    .text("This is a demo contact form. Your message has not been sent.")
+    .removeClass("d-none");
 });

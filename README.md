@@ -4,15 +4,15 @@ PawFriends is a pet adoption and veterinary record system. Shelters list their p
 
 Course project for IT 2001 Web Programming (IBU).
 
-> **Current state: Milestone 4.** The frontend is a single-page application connected to the REST API (FlightPHP): every page loads its data from the API, and every form saves through it. Login and registration use JWT, middleware checks the token and the role on every protected route, and every request is written to a log file. The backend has a service for each entity, the breed info from TheDogAPI / TheCatAPI, and OpenAPI documentation with a Swagger page. Deployment comes in Milestone 5.
+> **Current state: Milestone 4.** The frontend is a single-page application connected to the REST API (FlightPHP): every page loads its data from the API. Forms that support backend operations use the shared AJAX helper. The contact form is a frontend-only demonstration that validates input but does not transmit or store messages. Login and registration use JWT, middleware checks the token and the role on every protected route, and every request is written to a log file. The backend has a service for each entity, the breed info from TheDogAPI / TheCatAPI, and OpenAPI documentation with a Swagger page. Deployment comes in Milestone 5.
 
 ## Roles
 
 | Role | What they can do |
 |---|---|
 | **User** | browses pets and shelters, applies to adopt, follows their applications |
-| **Vet** | writes vet records and vaccinations for pets, sees follow-ups that are due |
-| **Admin** | manages users, shelters and pets, approves or rejects adoption applications |
+| **Vet** | writes vet records and vaccinations for pets (and edits or deletes their own), sees follow-ups that are due |
+| **Admin** | manages users, shelters and pets, approves, rejects or deletes adoption applications, edits or deletes any health record |
 
 Guests (not logged in) can browse pets and shelters, and can log in or register.
 
@@ -177,7 +177,7 @@ Login and register answer with the account and a **token** (JWT). Every protecte
 | **Any logged-in account** | see a pet's health history (vet records and vaccinations), `GET /auth/me`, see and edit their own account, change their own password |
 | **User** | apply to adopt (the applicant comes from the token), see their own applications |
 | **Vet** | add vet records and vaccinations (the vet comes from the token); edit or delete only the ones they wrote; see all of them |
-| **Admin** | add, edit and delete pets, shelters and users; see and review all applications; see all health records. An admin can't delete their own account or change their own role. |
+| **Admin** | add, edit and delete pets, shelters and users; see, review and delete all applications; see, edit and delete all health records (an edited record keeps the vet who wrote it; only vets add new ones). An admin can't delete their own account or change their own role. |
 
 The ids of the applicant, the vet and the reviewer always come from the token, never from the request body.
 

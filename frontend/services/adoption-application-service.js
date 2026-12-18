@@ -30,5 +30,11 @@ const AdoptionApplicationService = {
   // "approved" or "rejected". The backend also changes the pet's status.
   review: function (id, status) {
     return apiRequest("PUT", "adoption-applications/" + id, { status: status });
+  },
+
+  // DELETE /adoption-applications/{id} (admins only). Deleting a pending
+  // application affects the pet like a rejection (the backend's rule).
+  delete: function (id) {
+    return apiRequest("DELETE", "adoption-applications/" + id);
   }
 };

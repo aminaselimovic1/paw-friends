@@ -1,7 +1,8 @@
 <!-- Manage applications view (admin): every adoption application, with
      search and a status filter. "Review" opens a modal where the admin
-     approves or rejects a pending application. js/manage-applications.js
-     loads the applications from the REST API and sends the review to it.
+     approves or rejects a pending application; "Delete" removes one (it
+     asks first). js/manage-applications.js loads the applications from the
+     REST API and sends the review and the delete to it.
      The admin dashboard links here with #manage-applications?review=4, which
      opens the review of application 4 straight away. -->
 
@@ -111,6 +112,30 @@
     </div>
   </div>
 
+  <!-- ===== Delete an application: asks first =====
+       A form, so sendForm() (js/auth.js) can send it and show the backend's error. -->
+  <div class="modal fade" id="applicationDeleteModal" tabindex="-1"
+       aria-labelledby="applicationDeleteTitle" aria-hidden="true">
+    <div class="modal-dialog">
+      <form id="applicationDeleteForm" class="modal-content" novalidate>
+        <div class="modal-header">
+          <h2 id="applicationDeleteTitle" class="modal-title h5">Delete this application?</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <!-- The application to delete (set by JS) -->
+          <input type="hidden" id="applicationDeleteId">
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
+          <p id="applicationDeleteText" class="mb-0"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="outline-button" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- One row of the applications table -->
   <template id="manageApplicationRowTemplate">
     <tr>
@@ -122,8 +147,9 @@
       <td class="application-shelter"></td>
       <td class="application-date"></td>
       <td><span class="badge application-status"></span></td>
-      <td class="text-end">
-        <button type="button" class="link-button text-link review-application">Review</button>
+      <td class="text-end text-nowrap">
+        <button type="button" class="link-button text-link me-3 review-application">Review</button>
+        <button type="button" class="link-button text-link delete-application">Delete</button>
       </td>
     </tr>
   </template>

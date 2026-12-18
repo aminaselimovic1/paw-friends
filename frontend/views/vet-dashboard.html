@@ -211,15 +211,17 @@
       <form id="vetRecordForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h2 id="vetRecordModalTitle" class="modal-title h5">
-            Add vet record for <span class="detail-pet-name"></span>
+            <span class="health-form-verb">Add</span> vet record for <span class="detail-pet-name"></span>
           </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
           <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
           <div class="alert alert-danger d-none form-error" role="alert"></div>
-          <!-- The pet the record is for (set by JS) -->
+          <!-- The pet the record is for (set by JS). The record's id stays
+               empty here: records are edited on the pet's page. -->
           <input type="hidden" id="vetRecordPetId">
+          <input type="hidden" id="vetRecordId" class="health-record-id">
           <div class="mb-3">
             <label for="visitDate" class="form-label">Visit date</label>
             <!-- max (today) is set by JS: a visit can't be in the future -->
@@ -264,15 +266,17 @@
       <form id="vaccinationForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h2 id="vaccinationModalTitle" class="modal-title h5">
-            Add vaccination for <span class="detail-pet-name"></span>
+            <span class="health-form-verb">Add</span> vaccination for <span class="detail-pet-name"></span>
           </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
           <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
           <div class="alert alert-danger d-none form-error" role="alert"></div>
-          <!-- The pet the vaccination is for (set by JS) -->
+          <!-- The pet the vaccination is for (set by JS). Its id stays empty
+               here: vaccinations are edited on the pet's page. -->
           <input type="hidden" id="vaccinationPetId">
+          <input type="hidden" id="vaccinationId" class="health-record-id">
           <div class="mb-3">
             <label for="vaccineName" class="form-label">Vaccine</label>
             <input type="text" class="form-control" id="vaccineName" maxlength="100"

@@ -16,5 +16,16 @@ const VetRecordService = {
   // treatment, notes}. The vet is the logged-in vet, from the token.
   create: function (record) {
     return apiRequest("POST", "vet-records", record);
+  },
+
+  // PUT /vet-records/{id} (the vet who wrote it, or an admin): the same
+  // fields as create. The record keeps its vet.
+  update: function (id, record) {
+    return apiRequest("PUT", "vet-records/" + id, record);
+  },
+
+  // DELETE /vet-records/{id} (the vet who wrote it, or an admin)
+  delete: function (id) {
+    return apiRequest("DELETE", "vet-records/" + id);
   }
 };

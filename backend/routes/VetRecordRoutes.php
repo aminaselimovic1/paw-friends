@@ -31,7 +31,8 @@ Flight::group('', function () {
 
 }, [new AuthMiddleware()]);
 
-// ---------- Vets and admins: all records (the vet dashboard) ----------
+// ---------- Vets and admins: all records (the vet dashboard), and change ----------
+// ---------- or delete one (a vet only the ones they wrote, an admin any) ----------
 Flight::group('', function () {
 
     // GET /vet-records                     all vet records
@@ -39,23 +40,10 @@ Flight::group('', function () {
         Flight::json(Flight::vetRecordService()->getAll());
     });
 
-}, [new AuthMiddleware(), new RoleMiddleware(['vet', 'admin'])]);
-
-// ---------- Vets only: write; change or delete only your own records ----------
-Flight::group('', function () {
-
-    // POST /vet-records                    create; JSON in the body (the vet from the token)
-    Flight::route('POST /vet-records', function () {
-        $data = Flight::request()->data->getData();
-        $vetId = Flight::get('user')['id'];
-        Flight::json(Flight::vetRecordService()->create($data, $vetId), 201);
-    });
-
     // PUT /vet-records/1                   update; JSON in the body (403 if another vet wrote it)
     Flight::route('PUT /vet-records/@id:[0-9]+', function ($id) {
         $data = Flight::request()->data->getData();
-        $vetId = Flight::get('user')['id'];
-        $record = Flight::vetRecordService()->update((int) $id, $data, $vetId);
+        $record = Flight::vetRecordService()->update((int) $id, $data, Flight::get('user'));
         if ($record === null) {
             Flight::json(['error' => 'Vet record not found'], 404);
             return;
@@ -65,12 +53,23 @@ Flight::group('', function () {
 
     // DELETE /vet-records/1                delete (403 if another vet wrote it)
     Flight::route('DELETE /vet-records/@id:[0-9]+', function ($id) {
-        $vetId = Flight::get('user')['id'];
-        if (!Flight::vetRecordService()->deleteOwn((int) $id, $vetId)) {
+        if (!Flight::vetRecordService()->deleteIfAllowed((int) $id, Flight::get('user'))) {
             Flight::json(['error' => 'Vet record not found'], 404);
             return;
         }
         Flight::json(['message' => 'Vet record deleted']);
+    });
+
+}, [new AuthMiddleware(), new RoleMiddleware(['vet', 'admin'])]);
+
+// ---------- Vets only: write a new record ----------
+Flight::group('', function () {
+
+    // POST /vet-records                    create; JSON in the body (the vet from the token)
+    Flight::route('POST /vet-records', function () {
+        $data = Flight::request()->data->getData();
+        $vetId = Flight::get('user')['id'];
+        Flight::json(Flight::vetRecordService()->create($data, $vetId), 201);
     });
 
 }, [new AuthMiddleware(), new RoleMiddleware(['vet'])]);

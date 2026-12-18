@@ -1,5 +1,6 @@
 // Manage applications page (admin): every adoption application, with search
-// and a status filter; "Review" opens a modal to approve or reject.
+// and a status filter; "Review" opens a modal to approve or reject, and
+// "Delete" removes one (it asks first).
 // From M4 the applications (with the users, pets and shelters for their
 // names) come from the REST API, and a review is a PUT request: the backend
 // applies the rules (approve -> the pet is adopted and its other pending
@@ -7,8 +8,8 @@
 //
 // Reuses: applications, statusBadges, formatDate (my-applications.js), pets
 // and addShelterNames (pets.js), findPetById and fillPetLink
-// (vet-dashboard.js), users and findUserById (manage-users.js), sendForm
-// (auth.js) and getHashParam (router.js).
+// (vet-dashboard.js), users and findUserById (manage-users.js), sendForm and
+// resetForm (auth.js) and getHashParam (router.js).
 
 // The application shown in the review modal (its id), or null
 let reviewedApplicationId = null;
@@ -38,6 +39,14 @@ function getOtherPendingApplications(application) {
       && other.id !== application.id
       && other.status === "pending";
   });
+}
+
+// The backend's rule when a pending application is rejected or deleted: a
+// pending pet with nobody else waiting is available again
+function willPetBeAvailable(application) {
+  const pet = findPetById(application.pet_id);
+  return application.status === "pending" && pet !== undefined && pet.status === "pending"
+    && getOtherPendingApplications(application).length === 0;
 }
 
 // ---------- The pet status that fits the applications ----------
@@ -109,6 +118,9 @@ function createManageApplicationRow(application) {
   row.find(".review-application")
     .attr("data-id", application.id)
     .attr("aria-label", "Review " + getApplicantName(application) + "'s application for " + getPetName(application));
+  row.find(".delete-application")
+    .attr("data-id", application.id)
+    .attr("aria-label", "Delete " + getApplicantName(application) + "'s application for " + getPetName(application));
   return row;
 }
 
@@ -260,15 +272,54 @@ $(document).on("click", "#approveApplication", function (e) {
 $(document).on("click", "#rejectApplication", function (e) {
   e.preventDefault();
   const application = findApplicationById(reviewedApplicationId);
-  const pet = findPetById(application.pet_id);
-  // The backend's rule: a pending pet with nobody else waiting is available again
-  const petWillBeAvailable = pet !== undefined && pet.status === "pending"
-    && getOtherPendingApplications(application).length === 0;
 
   let message = getApplicantName(application) + "'s application for "
     + getPetName(application) + " was rejected.";
-  if (petWillBeAvailable) {
+  if (willPetBeAvailable(application)) {
     message += " " + getPetName(application) + " is available again.";
   }
   sendReview("rejected", message);
+});
+
+
+// ---------- Delete ----------
+
+// "Delete" in a row: the modal asks first and says what happens to the pet
+$(document).on("click", ".delete-application", function () {
+  const application = findApplicationById(Number($(this).attr("data-id")));
+  const petName = getPetName(application);
+
+  let text = "This removes " + getApplicantName(application) + "'s application for "
+    + petName + " from PawFriends. It can't be undone.";
+  if (willPetBeAvailable(application)) {
+    text += " Nobody else is waiting for " + petName + ", so " + petName + " will be available again.";
+  } else if (application.status === "approved") {
+    text += " The pet's status doesn't change.";
+  }
+  $("#applicationDeleteText").text(text);
+  $("#applicationDeleteId").val(application.id);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById("applicationDeleteModal")).show();
+});
+
+// "Delete" in the modal -> DELETE /adoption-applications/{id}. The table is
+// loaded again, because the backend may have changed the pet's status too.
+$(document).on("submit", "#applicationDeleteForm", function (e) {
+  e.preventDefault();
+  const application = findApplicationById(Number($("#applicationDeleteId").val()));
+
+  let message = getApplicantName(application) + "'s application for "
+    + getPetName(application) + " was deleted.";
+  if (willPetBeAvailable(application)) {
+    message += " " + getPetName(application) + " is available again.";
+  }
+  sendForm(this, AdoptionApplicationService.delete(application.id), function () {
+    bootstrap.Modal.getInstance(document.getElementById("applicationDeleteModal")).hide();
+    $("#applicationDecision").text(message).removeClass("d-none");
+    loadManageApplications();
+  });
+});
+
+// The delete modal closed: hide an error from the last try
+$(document).on("hidden.bs.modal", "#applicationDeleteModal", function () {
+  resetForm(document.getElementById("applicationDeleteForm")); // from auth.js
 });
