@@ -114,7 +114,10 @@ INSERT INTO users (id, name, email, password_hash, role, phone, city) VALUES
 (5, 'Sara Kovačević', 'sara@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL),
 (6, 'Tarik Delić', 'tarik@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL),
 (7, 'Lejla Kovač', 'lejla@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', '+387 61 123 456', 'Sarajevo'),
-(8, 'Ivana Marić', 'ivana@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL);
+(8, 'Ivana Marić', 'ivana@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL),
+(9, 'Amina Selimović', 'amina.selimovic1@stu.ibu.edu.ba', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'admin', NULL, 'Sarajevo'),
+(10, 'Belma Panjeta', 'belma.vet@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'vet', NULL, NULL),
+(11, 'Nejra Musić', 'nejra.user@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL);
 
 -- '\n' in opening_hours is a line break (one line per group of days)
 INSERT INTO shelters (id, name, address, city, phone, email, description, opening_hours, latitude, longitude) VALUES

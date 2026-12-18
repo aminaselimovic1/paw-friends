@@ -197,7 +197,7 @@ Every sample account has the password **`demo1234`** (stored only as a hash).
 | User | Amar Hadžić | `amar@example.com` |
 | User | Lejla Kovač | `lejla@example.com` |
 
-The other sample users (`sara@`, `tarik@`, `ivana@example.com`) have the same password. Register creates a new `user` account and logs it in. Vet and admin accounts are created by an admin on the "Manage users" page.
+The other sample accounts have the same password: the users `sara@`, `tarik@`, `ivana@` and `nejra.user@example.com`, the vet `belma.vet@example.com` and the admin `amina.selimovic1@stu.ibu.edu.ba`. Register creates a new `user` account and logs it in. Vet and admin accounts are created by an admin on the "Manage users" page.
 
 All data comes from the database, so changes (an application, a new pet, an approval) are saved. Importing `pawfriends.sql` again resets the data.
 
