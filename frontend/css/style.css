@@ -654,6 +654,15 @@ a.text-link:not([href]) {
   text-decoration: underline;
 }
 
+/* A disabled one (Delete on your own account in Manage users): grey and not
+   underlined, so it doesn't look clickable. (0,2,0) and later in the file,
+   so it beats .text-link and .text-link:hover. */
+.link-button:disabled {
+  color: var(--bs-secondary-color);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
 /* The "Manage" links: no white background, cream when hovered */
 .admin-manage-links .list-group-item {
   background-color: transparent;

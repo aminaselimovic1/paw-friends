@@ -13,6 +13,11 @@ use Firebase\JWT\JWT;
 // sends it back in the Authorization header ("Bearer <token>").
 class AuthService
 {
+    // A bcrypt hash of a random password, for logins with an unknown email
+    // (see login()). Same cost (10) as the real hashes, so checking it takes
+    // as long as checking a real one.
+    private const DUMMY_HASH = '$2y$10$nK5JfQH6c3QQ6d9KCXVvgOW3WAb2c4t8SkxlQVHAGhvGV2rXOK9d6';
+
     public function __construct(
         private UserService $userService = new UserService(),
         private UserDao $userDao = new UserDao(),
@@ -46,8 +51,13 @@ class AuthService
         // The same answer for an unknown email and a wrong password: telling
         // them apart would show an attacker which emails have an account.
         // password_verify() checks the typed password against the stored hash.
+        // It's slow on purpose (bcrypt, about 60 ms), so it runs for an
+        // unknown email too, against DUMMY_HASH: otherwise that answer would
+        // come much faster, and the time would give the email away.
         $user = $this->userDao->getByEmail($email);
-        if ($user === null || !password_verify($password, $user['password_hash'])) {
+        $hash = $user === null ? self::DUMMY_HASH : $user['password_hash'];
+        $passwordMatches = password_verify($password, $hash);
+        if ($user === null || !$passwordMatches) {
             Logger::error("LOGIN FAILED email=$email"); // never the password
             throw new UnauthorizedException('Invalid email or password.');
         }

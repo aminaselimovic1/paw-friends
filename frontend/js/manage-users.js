@@ -35,12 +35,19 @@ function getFilteredUsers() {
 // data-id on the buttons tells the click handlers which user it is.
 function createUserRow(user) {
   const row = $($("#userRowTemplate").html());
+  const isYou = user.id === getCurrentUserId();
   row.find(".user-name").text(user.name);
-  row.find(".user-you").toggleClass("d-none", user.id !== getCurrentUserId());
+  row.find(".user-you").toggleClass("d-none", !isYou);
   row.find(".user-email").text(user.email);
   row.find(".user-role").text(capitalizeFirstLetter(user.role));
   row.find(".edit-user").attr("data-id", user.id).attr("aria-label", "Edit " + user.name);
   row.find(".delete-user").attr("data-id", user.id).attr("aria-label", "Delete " + user.name);
+  // You can't delete your own account (the backend refuses it too, 403), so
+  // its Delete is greyed out, like the Role field in the form. The title
+  // says why (also read by screen readers).
+  if (isYou) {
+    row.find(".delete-user").prop("disabled", true).attr("title", "You can't delete your own account.");
+  }
   return row;
 }
 

@@ -162,11 +162,17 @@ function openReviewModal(application) {
   $(".review-reviewer").toggleClass("d-none", reviewer === undefined);
   $("#reviewMessage").text(application.message || "No message.");
 
-  // Pending: what approving will do, and the Approve / Reject buttons.
-  // A pet that no longer exists can't be adopted, so then only Reject is shown.
+  // Pending: what approving and rejecting will do, and the Approve / Reject
+  // buttons. A pet that no longer exists can't be adopted, so then only
+  // Reject is shown.
   let note = "Approving marks " + petName + " as adopted.";
   if (otherCount > 0) {
     note += " The other " + otherCount + " pending application(s) for " + petName + " will be rejected.";
+  }
+  if (willPetBeAvailable(application)) { // the backend's rule, see above
+    note += " Rejecting makes " + petName + " available for adoption again.";
+  } else {
+    note += " Rejecting doesn't change " + petName + "'s status.";
   }
   if (pet === undefined) {
     note = "This pet is no longer on PawFriends, so the application can only be rejected.";

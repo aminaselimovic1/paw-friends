@@ -125,7 +125,7 @@ class VaccinationService extends BaseService
 
         if ($dateGiven < $pet['birth_date']) {
             throw new InvalidArgumentException(
-                "Field 'date_given' can't be before the pet's birth date ({$pet['birth_date']})."
+                "The date given can't be before {$pet['name']}'s birth date ({$pet['birth_date']})."
             );
         }
 

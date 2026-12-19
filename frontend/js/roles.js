@@ -27,24 +27,7 @@ function showLinksFor(role) {
     // d-none is Bootstrap's class for display: none
     $(this).toggleClass("d-none", !allowedRoles.includes(role));
   });
-  // $("#roleSelect").val(role); // the M1 demo switcher (below)
 }
-
-// ---------- The M1 demo switcher (commented out in M4) ----------
-// The role now comes from the token, so picking it from a menu would only
-// change what the page shows, not what the backend allows.
-//
-// function setRole(role) {
-//   localStorage.setItem("demoRole", role);
-//   showLinksFor(role);
-// }
-//
-// // A different role is picked in the demo menu. The new role may not be
-// // allowed on the current page, so check it again (router.js).
-// $(document).on("change", "#roleSelect", function () {
-//   setRole($(this).val());
-//   redirectIfNotAllowed(getRouteFromHash());
-// });
 
 // "Log out" (in the navbar, or a .logout-action link in a view) forgets the
 // token, so you're a guest again. Its link then goes to #home.
@@ -55,5 +38,8 @@ $(document).on("click", "#logoutButton, .logout-action", function () {
 
 // Show the right links when the page first opens
 $(document).ready(function () {
+  // The M1 demo menu saved its role as "demoRole" in localStorage. Nothing
+  // reads it any more, so remove it from browsers that still have it.
+  localStorage.removeItem("demoRole");
   showLinksFor(getRole());
 });

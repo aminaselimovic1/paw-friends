@@ -354,6 +354,7 @@ $(document).on("viewLoaded", function (e, route) {
 function openVetHealthForm(petId, kind, vaccineName) {
   const pet = findPetById(petId);
   $("#vetRecordPetId, #vaccinationPetId").val(pet.id);
+  $("#visitDate, #vaccineDateGiven").attr("min", pet.birth_date); // not before the pet was born
   $(".detail-pet-name").text(pet.name); // the form's title: "... for Milo"
   let modalId = "vetRecordModal";
   if (kind === "vaccination") {

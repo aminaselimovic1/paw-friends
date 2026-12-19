@@ -100,7 +100,7 @@ class VetRecordService extends BaseService
         // and not before the pet was born
         $visitDate = $this->requiredPastDate($data, 'visit_date');
         if ($visitDate < $pet['birth_date']) {
-            throw new InvalidArgumentException("Field 'visit_date' can't be before the pet's birth date ({$pet['birth_date']}).");
+            throw new InvalidArgumentException("The visit date can't be before {$pet['name']}'s birth date ({$pet['birth_date']}).");
         }
 
         return [

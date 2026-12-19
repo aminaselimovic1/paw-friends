@@ -25,21 +25,37 @@ $(document).on("click", ".password-toggle", function () {
 // is hidden. If the backend refuses, its message is shown in the form's
 // .form-error alert, e.g. "Invalid email or password." or "This email is
 // already used by another account." On success, onSuccess(answer) runs.
+//
+// A clicked button has the focus, and disabling it moves the focus to the
+// page (body). In a modal that breaks the keyboard: Bootstrap closes a modal
+// on Esc only when the focus is inside it. So after an error the button gets
+// the focus back. The callbacks run in the order they were added: on an
+// error, .always (enable) runs first, then .fail (a disabled button can't
+// take the focus).
 function sendForm(form, request, onSuccess) {
   const buttons = $(form).find('button[type="submit"]');
   const errorAlert = $(form).find(".form-error");
+  const focusedButton = buttons.filter(":focus"); // empty if Enter was pressed in a field
   buttons.prop("disabled", true);
   errorAlert.addClass("d-none");
 
   request
     .done(onSuccess)
-    .fail(function (xhr) {
-      errorAlert.text(getErrorMessage(xhr)).removeClass("d-none"); // utils/api.js
-    })
     .always(function () {
       buttons.prop("disabled", false);
+    })
+    .fail(function (xhr) {
+      errorAlert.text(getErrorMessage(xhr)).removeClass("d-none"); // utils/api.js
+      focusedButton.trigger("focus");
     });
 }
+
+// A modal opens for a new action: hide the green message of the last one
+// (.saved-message, e.g. "Test Shelter D2 was deleted."), so it isn't shown
+// next to a new error.
+$(document).on("show.bs.modal", function () {
+  $(".saved-message").addClass("d-none");
+});
 
 
 // ---------- Login ----------

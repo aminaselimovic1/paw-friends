@@ -190,8 +190,10 @@ function renderPetDetails() {
 
   // The name also appears in headings, the guest text and the modal titles
   $(".detail-pet-name").text(pet.name);
-  // The vet forms save their records for this pet
+  // The vet forms save their records for this pet, and their dates can't be
+  // before it was born (min; max = today is set when the page opens)
   $("#vetRecordPetId, #vaccinationPetId").val(pet.id);
+  $("#visitDate, #vaccineDateGiven").attr("min", pet.birth_date);
   $(".detail-breed-name").text(pet.breed_name);
   $("#detailName").text(pet.name);
   // attr("class") replaces all classes, so an old colour can't stay after an edit

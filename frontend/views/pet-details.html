@@ -117,7 +117,7 @@
 
           <!-- After a modal form is saved (vet and admin only); JS sets the text -->
           <div data-roles="vet admin" class="d-none">
-            <div id="detailSaved" class="alert alert-success mt-3 mb-0 d-none" role="status"></div>
+            <div id="detailSaved" class="alert alert-success saved-message mt-3 mb-0 d-none" role="status"></div>
           </div>
         </div>
       </div>
@@ -217,9 +217,9 @@
           <input type="hidden" id="vetRecordId" class="health-record-id">
           <div class="mb-3">
             <label for="visitDate" class="form-label">Visit date</label>
-            <!-- max (today) is set by JS: a visit can't be in the future -->
+            <!-- min (the pet's birth date) and max (today) are set by JS -->
             <input type="date" class="form-control" id="visitDate" required>
-            <div class="invalid-feedback">Choose the visit date (not in the future).</div>
+            <div class="invalid-feedback">Choose the visit date (not before the pet was born, not in the future).</div>
           </div>
           <div class="mb-3">
             <label for="visitReason" class="form-label">Reason for the visit</label>
@@ -280,9 +280,9 @@
           <div class="row g-3">
             <div class="col-sm-6">
               <label for="vaccineDateGiven" class="form-label">Date given</label>
-              <!-- max (today) is set by JS -->
+              <!-- min (the pet's birth date) and max (today) are set by JS -->
               <input type="date" class="form-control" id="vaccineDateGiven" required>
-              <div class="invalid-feedback">Choose the date (not in the future).</div>
+              <div class="invalid-feedback">Choose the date (not before the pet was born, not in the future).</div>
             </div>
             <div class="col-sm-6">
               <label for="vaccineNextDue" class="form-label">

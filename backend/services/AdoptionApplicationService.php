@@ -86,9 +86,10 @@ class AdoptionApplicationService extends BaseService
         // Rule: no second pending application for the same pet (from the same
         // user). Other users may still apply: a pending pet takes more
         // applications. After a rejection, the user may apply again.
+        // "You": the applicant is always the logged-in user (from the token).
         foreach ($this->applicationDao->getByPetId($petId) as $application) {
             if ($application['user_id'] === $userId && $application['status'] === 'pending') {
-                throw new DomainException("{$user['name']} already has a pending application for {$pet['name']}.");
+                throw new DomainException("You already have a pending application for {$pet['name']}.");
             }
         }
 

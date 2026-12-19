@@ -1,0 +1,4 @@
+# The log files hold emails, user ids and failed logins, so nobody may open
+# them in a browser (Apache answers 403). PHP still writes to them: this only
+# blocks web requests, not the files on disk.
+Require all denied

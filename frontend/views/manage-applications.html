@@ -19,7 +19,7 @@
     </div>
 
     <!-- After an approval or rejection; JS sets the text -->
-    <div id="applicationDecision" class="alert alert-success d-none" role="status"></div>
+    <div id="applicationDecision" class="alert alert-success saved-message d-none" role="status"></div>
 
     <div class="form-card detail-card">
       <!-- The list updates while you type or choose, so there's no submit button -->
@@ -100,7 +100,7 @@
             <dt class="col-sm-4">Message</dt>
             <dd id="reviewMessage" class="col-sm-8 mb-0"></dd>
           </dl>
-          <!-- Pending only: what approving will do -->
+          <!-- Pending only: what approving and rejecting will do -->
           <p id="reviewNote" class="alert alert-info mt-3 mb-0"></p>
         </div>
         <div class="modal-footer">
