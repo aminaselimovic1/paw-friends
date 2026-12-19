@@ -285,3 +285,13 @@
   What was wrong: apiRequest(), which Claude Code wrote, logs out and opens #login?next=<this page> when the server rejects the token (401). Pages that send several requests at once, such as a pet's page or the vet dashboard, got a 401 for each, and the second one read the address the first had just set. The address became #login?next=login?next=…, so after logging in I landed on the home page instead of the page I was on.
   How it was noticed: the reviewer agent found it in the same review.
   How I fixed it: apiRequest() now logs out only if the rejected token is still the stored one (getToken() === token), so only the first 401 redirects. Claude Code tested it in a browser with a token the server rejects: a pet's page now goes to #login?next=pet-details%3Fid%3D1 and opens the same pet again after logging in.
+
+- Esc didn't close a dialog after the server refused the action (frontend).
+  What was wrong: sendForm(), which Claude Code wrote, disables the form's submit button while the request runs. The button I had clicked had the focus, and a disabled button loses it, so the focus moved to the page, outside the dialog. Bootstrap closes a dialog with Esc only when the focus is inside it, so after an error Esc did nothing. This affected every dialog with a form, for example the 409 when deleting a pet that has applications.
+  How it was noticed: my manual test of Milestone 4. In Manage pets, Esc didn't close the Delete dialog after its 409 error, and the Edit dialog then opened on top of it.
+  How it was fixed: Claude Code reproduced it in headless Chrome to find the cause. sendForm() now remembers the focused button and gives it the focus back after an error. Tested: after the 409 the focus is on Delete, Esc closes the dialog, and Edit then opens on its own. Claude Code couldn't reproduce the Edit dialog opening on top.
+
+- An old success message stayed next to a new error (frontend).
+  What was wrong: on the manage pages, the pet's page and the vet dashboard, the green message of a finished action stayed on screen until I left the page. When the next action failed, the old message was shown next to the new error.
+  How it was noticed: my manual test of Milestone 4. In Manage shelters, "Test Shelter D2 was deleted." was still shown above the error for deleting Happy Paws.
+  How it was fixed: Claude Code gave the six green messages a shared class (saved-message), and auth.js hides them whenever a dialog opens, because a new action starts there. Tested in headless Chrome.
