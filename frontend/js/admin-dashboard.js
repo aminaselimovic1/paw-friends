@@ -1,34 +1,21 @@
 // Admin dashboard (admin): an overview of the system, the applications
 // waiting for review, and links to the manage pages.
-// Milestone 1: sample data from the other pages' scripts. From M4 the numbers
-// come from the REST API, and the admin from the JWT token.
+// From M4 the numbers come from the REST API, and the admin is the logged-in
+// user from the token (getCurrentUserId() in roles.js).
 //
-// Reuses: samplePets (pets.js), sampleShelters (shelters.js), sampleUsers,
-// findUserById and demoAdminId (manage-users.js), sampleAdoptionApplications
-// and formatDate (my-applications.js), fillPetLink (vet-dashboard.js), and
-// getApplicantName and getPetName (manage-applications.js).
-
-// The id for a new item on the manage pages: one more than the highest id so
-// far. (Not length + 1: after a delete, that could give an id that is still
-// in use.) In M4 the database does this itself (AUTO_INCREMENT).
-function getNextId(items) {
-  let highest = 0;
-  items.forEach(function (item) {
-    if (item.id > highest) {
-      highest = item.id;
-    }
-  });
-  return highest + 1;
-}
+// Reuses: pets (pets.js), shelters (shelters.js), users and findUserById
+// (manage-users.js), applications and formatDate (my-applications.js),
+// fillPetLink (vet-dashboard.js), and getApplicantName and getPetName
+// (manage-applications.js).
 
 // How many pets have this status ("available", "pending" or "adopted")
 function countPetsWithStatus(status) {
-  return samplePets.filter(function (pet) { return pet.status === status; }).length;
+  return pets.filter(function (pet) { return pet.status === status; }).length;
 }
 
 // The pending applications, oldest first (first come, first served)
 function getPendingApplications() {
-  return sampleAdoptionApplications
+  return applications
     .filter(function (application) { return application.status === "pending"; })
     .sort(function (a, b) { return a.created_at.localeCompare(b.created_at); });
 }
@@ -51,7 +38,7 @@ function renderAdminDashboard() {
   const pending = getPendingApplications();
 
   // Header: "Welcome back, Selma" (the first word of the name) and today's overview
-  $("#adminFirstName").text(findUserById(demoAdminId).name.split(" ")[0]);
+  $("#adminFirstName").text(findUserById(getCurrentUserId()).name.split(" ")[0]);
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long", day: "numeric", month: "long", year: "numeric"
   });
@@ -67,7 +54,7 @@ function renderAdminDashboard() {
   $("#adminPendingCount").text(pending.length);
   $("#adminAvailableCount").text(countPetsWithStatus("available"));
   $("#adminAdoptedCount").text(countPetsWithStatus("adopted"));
-  $("#adminUserCount").text(sampleUsers.filter(function (user) { return user.role === "user"; }).length);
+  $("#adminUserCount").text(users.filter(function (user) { return user.role === "user"; }).length);
 
   // The first 5 pending applications
   const body = $("#adminPendingTableBody").empty();
@@ -78,14 +65,29 @@ function renderAdminDashboard() {
   $("#adminNoPending").toggleClass("d-none", pending.length > 0);
 
   // How many items each manage page has
-  $("#adminPetTotal").text(samplePets.length);
-  $("#adminShelterTotal").text(sampleShelters.length);
-  $("#adminAccountTotal").text(sampleUsers.length);
-  $("#adminApplicationTotal").text(sampleAdoptionApplications.length);
+  $("#adminPetTotal").text(pets.length);
+  $("#adminShelterTotal").text(shelters.length);
+  $("#adminAccountTotal").text(users.length);
+  $("#adminApplicationTotal").text(applications.length);
 }
 
+// The router announces every loaded view. On this one, ask the API for the
+// pets, shelters, users and applications (admins may read them all), all at
+// once, then draw the dashboard.
 $(document).on("viewLoaded", function (e, route) {
   if (route === "admin-dashboard") {
-    renderAdminDashboard();
+    const request = $.when(
+      PetService.getAll(),
+      ShelterService.getAll(),
+      UserService.getAll(),
+      AdoptionApplicationService.getAll()
+    );
+    loadPageData(request, function (petAnswer, shelterAnswer, userAnswer, applicationAnswer) { // utils/api.js
+      pets = petAnswer[0];
+      shelters = shelterAnswer[0];
+      users = userAnswer[0];
+      applications = applicationAnswer[0];
+      renderAdminDashboard();
+    });
   }
 });

@@ -114,7 +114,10 @@ INSERT INTO users (id, name, email, password_hash, role, phone, city) VALUES
 (5, 'Sara Kovačević', 'sara@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL),
 (6, 'Tarik Delić', 'tarik@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL),
 (7, 'Lejla Kovač', 'lejla@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', '+387 61 123 456', 'Sarajevo'),
-(8, 'Ivana Marić', 'ivana@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL);
+(8, 'Ivana Marić', 'ivana@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL),
+(9, 'Amina Selimović', 'amina.selimovic1@stu.ibu.edu.ba', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'admin', NULL, 'Sarajevo'),
+(10, 'Belma Panjeta', 'belma.vet@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'vet', NULL, NULL),
+(11, 'Nejra Musić', 'nejra.user@example.com', '$2y$10$K3tUbnSZgcy0oYF9l39QQeHUNakPaT2GbYuJHwMslvtQ0KDUIshZe', 'user', NULL, NULL);
 
 -- '\n' in opening_hours is a line break (one line per group of days)
 INSERT INTO shelters (id, name, address, city, phone, email, description, opening_hours, latitude, longitude) VALUES
@@ -140,23 +143,23 @@ INSERT INTO pets (id, shelter_id, name, species, breed_name, breed_api_id, sex, 
  'A calm, affectionate cat who enjoys quiet afternoons on the windowsill. She loves gentle brushing.'),
 (3, 1, 'Rocky', 'dog', 'Beagle', '31', 'male', '2025-05-20', 'assets/images/pet-rocky.jpg', 'pending',
  'A curious, playful young dog who follows his nose everywhere. He would love an active family.'),
-(4, 2, 'Bella', 'dog', 'Golden Retriever', '121', 'female', '2026-02-14', NULL, 'available',
+(4, 2, 'Bella', 'dog', 'Golden Retriever', '121', 'female', '2026-02-14', 'assets/images/pet-bella.jpg', 'available',
  'A sweet, cuddly puppy who is learning her first commands. She gets along well with other dogs.'),
-(5, 4, 'Milo', 'cat', 'Siamese', 'siam', 'male', '2026-04-03', NULL, 'available',
+(5, 4, 'Milo', 'cat', 'Siamese', 'siam', 'male', '2026-04-03', 'assets/images/pet-milo.jpg', 'available',
  'A chatty little kitten full of energy. He loves chasing toys and then curling up on a warm lap.'),
-(6, 3, 'Daisy', 'dog', 'Border Collie', '50', 'female', '2021-09-05', NULL, 'available',
+(6, 3, 'Daisy', 'dog', 'Border Collie', '50', 'female', '2021-09-05', 'assets/images/pet-daisy.jpg', 'available',
  'A smart, hard-working dog who needs daily exercise and games. Best with an experienced owner.'),
-(7, 4, 'Oliver', 'cat', 'Maine Coon', 'mcoo', 'male', '2017-11-22', NULL, 'available',
+(7, 4, 'Oliver', 'cat', 'Maine Coon', 'mcoo', 'male', '2017-11-22', 'assets/images/pet-oliver.jpg', 'available',
  'A gentle senior cat who loves naps and soft blankets. He would be happiest in a quiet home.'),
-(8, 1, 'Nala', 'cat', 'Persian', 'pers', 'female', '2020-07-30', NULL, 'pending',
+(8, 1, 'Nala', 'cat', 'Persian', 'pers', 'female', '2020-07-30', 'assets/images/pet-nala.jpg', 'pending',
  'A shy but loving cat who warms up quickly once she trusts you. Perfect for a calm household.'),
-(9, 3, 'Charlie', 'dog', 'German Shepherd', '115', 'male', '2017-01-10', NULL, 'pending',
+(9, 3, 'Charlie', 'dog', 'German Shepherd', '115', 'male', '2017-01-10', 'assets/images/pet-charlie.jpg', 'pending',
  'A loyal, well-trained older dog who knows many commands. He enjoys short walks and lots of attention.'),
-(10, 1, 'Mia', 'cat', 'Bengal', 'beng', 'female', '2025-08-15', NULL, 'pending',
+(10, 1, 'Mia', 'cat', 'Bengal', 'beng', 'female', '2025-08-15', 'assets/images/pet-mia.jpg', 'pending',
  'A playful, adventurous cat who loves climbing and exploring. She needs plenty of toys.'),
-(11, 1, 'Buddy', 'dog', 'Cocker Spaniel', '86', 'male', '2022-04-18', NULL, 'adopted',
+(11, 1, 'Buddy', 'dog', 'Cocker Spaniel', '86', 'male', '2022-04-18', 'assets/images/pet-buddy.jpg', 'adopted',
  'A happy, gentle dog who loves everyone he meets. His tail never stops wagging.'),
-(12, 4, 'Coco', 'cat', 'Ragdoll', 'ragd', 'female', '2026-03-01', NULL, 'adopted',
+(12, 4, 'Coco', 'cat', 'Ragdoll', 'ragd', 'female', '2026-03-01', 'assets/images/pet-coco.jpg', 'adopted',
  'A fluffy, relaxed kitten who loves being held. She purrs as soon as you pick her up.');
 
 -- reviewed_by 1 is the admin, Selma

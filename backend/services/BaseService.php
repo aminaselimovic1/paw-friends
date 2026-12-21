@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/ForbiddenException.php';
 
 // The parent of every service: what all services share.
 // A service gets its DAO through the constructor and adds the rules
@@ -32,6 +33,16 @@ class BaseService
     public function delete(int $id): bool
     {
         return $this->dao->delete($id);
+    }
+
+    // Your own data, or anyone's for an admin (403 otherwise). $ownerId is
+    // the account the data belongs to; $currentUser is the logged-in user from
+    // the token (Flight::get('user')), which the route passes in.
+    protected function checkOwnerOrAdmin(int $ownerId, array $currentUser): void
+    {
+        if ($currentUser['role'] !== 'admin' && $currentUser['id'] !== $ownerId) {
+            throw new ForbiddenException("You can only see or change your own account's data.");
+        }
     }
 
     // Check that a value is text or a number.

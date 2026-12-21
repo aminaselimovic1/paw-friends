@@ -2,6 +2,7 @@
 require_once __DIR__ . '/ExternalApiException.php';
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../dao/PetDao.php';
+require_once __DIR__ . '/../middleware/Logger.php';
 
 // Breed info for the pet details page (temperament, life span, origin, photo)
 // from an external API: TheDogAPI for dogs, TheCatAPI for cats. The pet's
@@ -64,10 +65,17 @@ class BreedService
             CURLOPT_TIMEOUT => self::TIMEOUT,
             CURLOPT_HTTPHEADER => ['x-api-key: ' . $apiKey], // the key goes in a header, never in the URL or the log
         ]);
+        $startTime = microtime(true);
         $body = curl_exec($curl);
         $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         $curlError = curl_error($curl);
         // (no curl_close(): since PHP 8.0 the handle is freed by itself)
+
+        // Every call goes to info.log, e.g. "BREED API TheDogAPI breed=149
+        // HTTP 200 312ms"; a failure also goes to error.log below
+        $ms = (int) round((microtime(true) - $startTime) * 1000);
+        $result = $body === false ? 'no answer' : "HTTP $status";
+        Logger::info("BREED API $apiName breed=$breedApiId $result {$ms}ms");
 
         // No answer at all: a timeout, no internet, the API's server is down
         if ($body === false) {
@@ -76,7 +84,7 @@ class BreedService
         // The API doesn't know this breed: our breed_api_id is wrong. Not the
         // user's fault, so no error for them, but logged so it can be fixed.
         if ($status === 404) {
-            error_log("$apiName has no breed '$breedApiId' (HTTP 404, $url)");
+            Logger::error("External API: $apiName has no breed '$breedApiId' (HTTP 404, $url)");
             return null;
         }
         // Any other error: a wrong key (401), too many requests (429), 5xx...
@@ -90,11 +98,11 @@ class BreedService
         return $breed;
     }
 
-    // Writes the technical details to the error log, then gives the user a
+    // Writes the technical details to logs/error.log, then gives the user a
     // friendly message (503 through Flight::map('error') in index.php)
     private function fail(string $details): never
     {
-        error_log("External API error: $details");
+        Logger::error("External API error: $details");
         throw new ExternalApiException(self::UNAVAILABLE_MESSAGE);
     }
 }

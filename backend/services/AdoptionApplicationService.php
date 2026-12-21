@@ -23,9 +23,23 @@ class AdoptionApplicationService extends BaseService
         parent::__construct($applicationDao);
     }
 
-    // My applications: one user's applications. Null if there's no such user.
-    public function getByUserId(int $userId): ?array
+    // GET /adoption-applications/{id}: only the applicant, or an admin (403).
+    // Null if there's no such application (the route answers 404).
+    public function getApplication(int $id, array $currentUser): ?array
     {
+        $application = $this->getById($id);
+        if ($application === null) {
+            return null;
+        }
+        $this->checkOwnerOrAdmin($application['user_id'], $currentUser);
+        return $application;
+    }
+
+    // My applications: one user's applications, only your own or for an
+    // admin (403). Null if there's no such user.
+    public function getByUserId(int $userId, array $currentUser): ?array
+    {
+        $this->checkOwnerOrAdmin($userId, $currentUser);
         if ($this->userDao->getById($userId) === null) {
             return null;
         }
@@ -42,12 +56,11 @@ class AdoptionApplicationService extends BaseService
         return $this->applicationDao->getByPetId($petId);
     }
 
-    // Applying for a pet. In M4, user_id will come from the login token, not
-    // from the request body.
-    public function create(array $data): array
+    // Applying for a pet. $userId is the logged-in user from the token, never
+    // from the request body: otherwise anyone could apply in someone else's name.
+    public function create(array $data, int $userId): array
     {
         $petId = $this->requiredId($data, 'pet_id');
-        $userId = $this->requiredId($data, 'user_id');
         $message = $this->optionalText($data, 'message', 1000);
 
         $pet = $this->petDao->getById($petId);
@@ -60,6 +73,8 @@ class AdoptionApplicationService extends BaseService
         }
         // Rule: only users apply to adopt (AGENTS.md: "user: applies to adopt").
         // Otherwise an admin could apply and then approve their own application.
+        // RoleMiddleware already answers 403 to a vet or admin; this stays for a
+        // token whose role has changed since it was made.
         if ($user['role'] !== 'user') {
             throw new DomainException("Only users can apply to adopt. {$user['name']}'s role is {$user['role']}.");
         }
@@ -71,9 +86,10 @@ class AdoptionApplicationService extends BaseService
         // Rule: no second pending application for the same pet (from the same
         // user). Other users may still apply: a pending pet takes more
         // applications. After a rejection, the user may apply again.
+        // "You": the applicant is always the logged-in user (from the token).
         foreach ($this->applicationDao->getByPetId($petId) as $application) {
             if ($application['user_id'] === $userId && $application['status'] === 'pending') {
-                throw new DomainException("{$user['name']} already has a pending application for {$pet['name']}.");
+                throw new DomainException("You already have a pending application for {$pet['name']}.");
             }
         }
 
@@ -98,24 +114,24 @@ class AdoptionApplicationService extends BaseService
         return $this->getById($created['id']); // with created_at from MySQL
     }
 
-    // PUT = the admin's review: status (approved or rejected) and reviewed_by.
+    // PUT = the admin's review: status (approved or rejected). The reviewer
+    // ($reviewerId) is the logged-in admin from the token, never from the body.
     // pet_id, user_id, message and created_at don't change (not in the allow-list).
     // Returns null if the application doesn't exist (the route answers 404).
-    public function update(int $id, array $data): ?array
+    public function update(int $id, array $data, int $reviewerId): ?array
     {
         $application = $this->getById($id);
         if ($application === null) {
             return null;
         }
         $status = $this->requiredChoice($data, 'status', self::REVIEW_STATUSES);
-        $reviewerId = $this->requiredId($data, 'reviewed_by');
         $reviewer = $this->userDao->getById($reviewerId);
         if ($reviewer === null) {
             throw new InvalidArgumentException("User $reviewerId doesn't exist.");
         }
 
-        // Rule: the reviewer must be an admin. (In M4 the reviewer will come
-        // from the login token, and a non-admin will get 403 before this.)
+        // Rule: the reviewer must be an admin. RoleMiddleware already answers
+        // 403 to a non-admin; this stays for a token whose role has changed since.
         if ($reviewer['role'] !== 'admin') {
             throw new DomainException("Only an admin can review applications. {$reviewer['name']} isn't an admin.");
         }

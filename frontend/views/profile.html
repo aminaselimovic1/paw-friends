@@ -47,6 +47,9 @@
 
           <!-- Edit form: shown instead of the list after "Edit" -->
           <form id="profileForm" class="d-none" novalidate>
+            <!-- The backend's error, e.g. "This email is already used by another account." -->
+            <div class="alert alert-danger d-none form-error" role="alert"></div>
+
             <div class="mb-3">
               <label for="editName" class="form-label">Full name</label>
               <input type="text" class="form-control" id="editName" name="name"
@@ -59,8 +62,7 @@
               <!-- pattern: the email also needs a dot and an ending like .com (type="email" alone accepts "a@a") -->
               <input type="email" class="form-control" id="editEmail" pattern="[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}" name="email"
                      autocomplete="email" required>
-              <!-- The text changes when another account already uses the email (profile.js) -->
-              <div id="editEmailFeedback" class="invalid-feedback">Enter a valid email address, e.g. name@example.com.</div>
+              <div class="invalid-feedback">Enter a valid email address, e.g. name@example.com.</div>
             </div>
 
             <div class="mb-3">
@@ -102,6 +104,9 @@
           </div>
 
           <form id="passwordForm" novalidate>
+            <!-- The backend's error, e.g. "Your current password is wrong." -->
+            <div class="alert alert-danger d-none form-error" role="alert"></div>
+
             <div class="mb-3">
               <label for="currentPassword" class="form-label">Current password</label>
               <div class="input-group has-validation">

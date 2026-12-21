@@ -250,3 +250,48 @@
   What was wrong: the reviewer agent wrote, from memory and without checking, that the real breed APIs answer an unknown breed id with 200 and an empty object (or 400), so BreedService would answer 503 instead of "breed": null. It also said the breed id and life span in the Swagger schema had a different format than the real answers.
   How it was noticed: Claude Code had tested the real APIs earlier. Both answer 404 for an unknown id, our API returned "breed": null for the id 99999, and the real answers have "id": "149" and "life_span": "10-12".
   How it was fixed: nothing needed to change; I didn't apply the suggested fix.
+
+## Milestone 4
+
+### Tools and tasks
+- Claude Code (VS Code extension, agent mode, model Claude Opus 5.5): built register and login with JWT, following Reading 07.
+  Prompt: "Changes committed. Let's work on authentication: install firebase/php-jwt, add JWT_SECRET to config.php (with a random value, not committed) and a placeholder to config.example.php. Then build AuthService and AuthRoutes (POST /auth/register, POST /auth/login) with the login and register log lines. The OpenAPI docs and the "Bearer token" security scheme are part of the same step."
+  It installed firebase/php-jwt 7 with XAMPP's PHP, added a random secret to my config.php without showing it in the chat, and wrote AuthService and the two routes: register always gives the role user, login answers 401 with the same message for a wrong email and a wrong password, and both return the user with a token that is valid for 24 hours. It documented both routes in Swagger with the Bearer token scheme and tested everything on a temporary copy of the database.
+  I kept it as generated.
+
+- Claude Code (VS Code extension, agent mode, model Claude Opus 5.5): protected the API with JWT and role middleware, following Reading 07.
+  Prompt: "Changes committed, start step 3.
+  New middleware: AuthMiddleware and RoleMiddleware, plus a new ForbiddenException (403).
+  .htaccess: the 2 lines that pass the token header through to PHP.
+  Routes: every routes file gets the groups from the table, and GET /auth/me is added.
+  Ids and ownership: user_id, vet_id and reviewed_by come from the token. The "your own account" and "the vet who wrote it" checks go in the services.
+  Docs: Swagger shows which routes need the token, with 401 and 403 on the protected ones.
+  Tests: guest, user, vet and admin against every route."
+  Before this step I had asked it for a table of who may use each of the 40 routes. I approved the table and decided that only the vet who wrote a vet record or vaccination may change it, and that vets and admins see all of them. It then wrote AuthMiddleware and RoleMiddleware, put each routes file's protected routes in a group, took the user, vet and reviewer ids from the token instead of the request body, added the ownership checks in the services and documented 401/403 in Swagger. It tested every role on every route (191 checks) on a temporary copy of the database and found that on XAMPP the two Authorization lines in .htaccess are needed, or a valid token gets 401.
+  I kept it as generated.
+
+### Where the AI was wrong
+- Logged-in users were logged as guests on public routes (logging).
+  What was wrong: the Logger that Claude Code wrote took the user from Flight::get('user'), which only AuthMiddleware sets. Public routes such as GET /pets don't run AuthMiddleware, so a logged-in user's requests to them were written as "user=- role=guest", although the page sends the token with every request. Reading 07 says every request line has the user and role. Claude Code's earlier tests didn't catch it.
+  How it was noticed: Claude Code noticed it in the full log test, when it logged in through the real frontend and compared the log lines with the page's requests.
+  How it was fixed: I chose to fix it. Claude Code moved the token check into one method, AuthMiddleware::getUserFromToken(), which the Logger also uses on public routes. A missing, expired or invalid token there is still just a guest, so public pages keep working. It retested every kind of token on public and protected routes and ran the whole log test again.
+
+- Health records and applications couldn't be fully managed in the app (frontend).
+  What was wrong: the pages that Claude Code built in Milestone 1 and connected to the API in Milestone 4 had no way to edit or delete a vet record or a vaccination, or to delete an adoption application, and the pet forms had no photo field, although the backend had all these routes. The course requires every entity to be fully manageable through the user interface. Claude Code's tests only checked what the pages already had.
+  How it was noticed: the reviewer agent found it when I asked it to check all of Milestone 4.
+  How it was fixed: I decided that admins may also edit and delete health records, while only vets add them. Claude Code added Edit and Delete to every health record on the pet's page (for the vet who wrote it and for admins), Delete on the applications page and a photo address in both pet forms, and changed the backend so that an admin's edit keeps the record's vet. It tested every role on a temporary copy of the database.
+
+- Two rejected requests at once broke the return to the page after login (frontend).
+  What was wrong: apiRequest(), which Claude Code wrote, logs out and opens #login?next=<this page> when the server rejects the token (401). Pages that send several requests at once, such as a pet's page or the vet dashboard, got a 401 for each, and the second one read the address the first had just set. The address became #login?next=login?next=…, so after logging in I landed on the home page instead of the page I was on.
+  How it was noticed: the reviewer agent found it in the same review.
+  How I fixed it: apiRequest() now logs out only if the rejected token is still the stored one (getToken() === token), so only the first 401 redirects. Claude Code tested it in a browser with a token the server rejects: a pet's page now goes to #login?next=pet-details%3Fid%3D1 and opens the same pet again after logging in.
+
+- Esc didn't close a dialog after the server refused the action (frontend).
+  What was wrong: sendForm(), which Claude Code wrote, disables the form's submit button while the request runs. The button I had clicked had the focus, and a disabled button loses it, so the focus moved to the page, outside the dialog. Bootstrap closes a dialog with Esc only when the focus is inside it, so after an error Esc did nothing. This affected every dialog with a form, for example the 409 when deleting a pet that has applications.
+  How it was noticed: my manual test of Milestone 4. In Manage pets, Esc didn't close the Delete dialog after its 409 error, and the Edit dialog then opened on top of it.
+  How it was fixed: Claude Code reproduced it in headless Chrome to find the cause. sendForm() now remembers the focused button and gives it the focus back after an error. Tested: after the 409 the focus is on Delete, Esc closes the dialog, and Edit then opens on its own. Claude Code couldn't reproduce the Edit dialog opening on top.
+
+- An old success message stayed next to a new error (frontend).
+  What was wrong: on the manage pages, the pet's page and the vet dashboard, the green message of a finished action stayed on screen until I left the page. When the next action failed, the old message was shown next to the new error.
+  How it was noticed: my manual test of Milestone 4. In Manage shelters, "Test Shelter D2 was deleted." was still shown above the error for deleting Happy Paws.
+  How it was fixed: Claude Code gave the six green messages a shared class (saved-message), and auth.js hides them whenever a dialog opens, because a new action starts there. Tested in headless Chrome.

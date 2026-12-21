@@ -4,6 +4,7 @@ require_once __DIR__ . '/../dao/UserDao.php';
 require_once __DIR__ . '/../dao/AdoptionApplicationDao.php';
 require_once __DIR__ . '/../dao/VetRecordDao.php';
 require_once __DIR__ . '/../dao/VaccinationDao.php';
+require_once __DIR__ . '/../middleware/Logger.php';
 
 // The rules for user accounts. The checks match the register, profile and
 // manage-users forms. The password is stored only as a hash, and the hash
@@ -39,6 +40,13 @@ class UserService extends BaseService
         return $user === null ? null : $this->withoutPassword($user);
     }
 
+    // GET /users/{id}: your own account, or any account for an admin (403)
+    public function getAccount(int $id, array $currentUser): ?array
+    {
+        $this->checkOwnerOrAdmin($id, $currentUser);
+        return $this->getById($id);
+    }
+
     public function create(array $data): array
     {
         $user = $this->validate($data);
@@ -53,14 +61,23 @@ class UserService extends BaseService
     }
 
     // PUT changes the account's data, never the password: changing a password
-    // needs the current one (the profile form asks for it), so it comes with
-    // login in M4. "password" in the body is ignored (not in the allow-list).
+    // needs the current one (the profile form asks for it), so it has its own
+    // route and method, changePassword() below. "password" in the body is
+    // ignored here (not in the allow-list).
     // Returns null if the user doesn't exist (the route answers 404).
-    public function update(int $id, array $data): ?array
+    // $currentUser (from the token): your own account, or any account for an
+    // admin (403). Only an admin changes roles: anyone else's "role" is
+    // ignored, so nobody can make themselves an admin. An admin can't change
+    // their own role either, or the last admin could lock everyone out (403).
+    public function update(int $id, array $data, array $currentUser): ?array
     {
+        $this->checkOwnerOrAdmin($id, $currentUser);
         $current = $this->getById($id);
         if ($current === null) {
             return null;
+        }
+        if ($currentUser['role'] !== 'admin') {
+            unset($data['role']); // then the stored role is kept (below)
         }
         $user = $this->validate($data);
         foreach (self::KEPT_IF_NOT_SENT as $field) {
@@ -68,9 +85,52 @@ class UserService extends BaseService
                 $user[$field] = $current[$field];
             }
         }
+        if ($id === $currentUser['id'] && $user['role'] !== $current['role']) {
+            throw new ForbiddenException("You can't change your own role.");
+        }
         $this->checkEmailIsFree($user['email'], $id);
         $this->dao->update($id, $user);
         return $this->getById($id);
+    }
+
+    // PUT /users/{id}/password (the profile's "Change password" form): only
+    // your own password, also for an admin (403), because it needs the current
+    // password, which only the owner knows. password_verify() checks it against
+    // the stored hash, like login; only a hash of the new one is saved.
+    // A wrong current password is 400, not 401: in this API 401 means "your
+    // token isn't valid", and the frontend would log you out.
+    // Returns false if the user doesn't exist (the route answers 404).
+    public function changePassword(int $id, array $data, array $currentUser): bool
+    {
+        if ($id !== $currentUser['id']) {
+            throw new ForbiddenException('You can only change your own password.');
+        }
+        $user = $this->userDao->getById($id); // the DAO's row: with password_hash
+        if ($user === null) {
+            return false;
+        }
+        $currentPassword = $data['current_password'] ?? '';
+        if (!is_string($currentPassword) || $currentPassword === '') {
+            throw new InvalidArgumentException("Field 'current_password' is required.");
+        }
+        $newPassword = $this->validatePassword($data, 'new_password');
+        if (!password_verify($currentPassword, $user['password_hash'])) {
+            Logger::error("PASSWORD CHANGE FAILED user=$id"); // never the password
+            throw new InvalidArgumentException('Your current password is wrong.');
+        }
+        $this->dao->update($id, ['password_hash' => password_hash($newPassword, PASSWORD_DEFAULT)]);
+        Logger::info("PASSWORD CHANGED user=$id");
+        return true;
+    }
+
+    // DELETE /users/{id} (admins only): never your own account (403), or the
+    // last admin could lock everyone out. The other rules are in delete().
+    public function deleteAccount(int $id, array $currentUser): bool
+    {
+        if ($id === $currentUser['id']) {
+            throw new ForbiddenException("You can't delete your own account.");
+        }
+        return $this->delete($id);
     }
 
     // A user that other rows point to can't be deleted: their applications,
@@ -115,20 +175,21 @@ class UserService extends BaseService
 
     // The same rule as register: at least 8 characters, not only spaces.
     // Not trimmed: spaces are allowed inside and around a password.
-    private function validatePassword(array $data): string
+    // $field: "password" (a new account) or "new_password" (changePassword).
+    private function validatePassword(array $data, string $field = 'password'): string
     {
-        $password = $data['password'] ?? '';
+        $password = $data[$field] ?? '';
         if (!is_string($password) || trim($password) === '') {
-            throw new InvalidArgumentException("Field 'password' is required.");
+            throw new InvalidArgumentException("Field '$field' is required.");
         }
         if (mb_strlen($password) < 8) {
-            throw new InvalidArgumentException("Field 'password' must have at least 8 characters.");
+            throw new InvalidArgumentException("Field '$field' must have at least 8 characters.");
         }
         // bcrypt (password_hash) uses only the first 72 bytes and silently
         // ignores the rest, so a longer password is refused. strlen() counts
         // bytes: a letter like č is 2 bytes.
         if (strlen($password) > 72) {
-            throw new InvalidArgumentException("Field 'password' is too long (max 72 bytes; a letter like č counts as 2).");
+            throw new InvalidArgumentException("Field '$field' is too long (max 72 bytes; a letter like č counts as 2).");
         }
         return $password;
     }

@@ -7,14 +7,14 @@
         <div class="form-card">
           <h1 class="h3 text-center mb-4">Create an account</h1>
 
-          <!-- Shown by js/auth.js after a valid form is sent -->
-          <div id="registerSuccess" class="alert alert-success d-none" role="status">
-            Account created! You can now <a href="#login" class="alert-link">log in</a>.
-          </div>
-
           <!-- novalidate: turns off the browser's own error bubbles,
                so Bootstrap's error messages are shown instead -->
           <form id="registerForm" novalidate>
+            <!-- The backend's error, e.g. "This email is already used by another
+                 account." (sendForm() in js/auth.js). On success there's no
+                 message: the new user is logged in and goes to the home page. -->
+            <div class="alert alert-danger d-none form-error" role="alert"></div>
+
             <div class="mb-3">
               <label for="registerName" class="form-label">Full name</label>
               <input type="text" class="form-control" id="registerName" name="name"

@@ -1,94 +1,31 @@
 // Pets page (everyone): browse the pets, search by name, filter the list
 // and move between pages of 6 pets.
-// Milestone 1: sample data instead of the backend. pet-details.js will reuse
-// samplePets later. From M4 the pets come from the REST API through a
-// service file, and this array goes.
+// From M4 the pets and the shelters come from the REST API, through
+// services/pet-service.js and services/shelter-service.js.
 //
 // All our scripts share one global scope, so every name here is unique
 // (my-applications.js already has statusBadges, formatDate and getCountText),
 // and so is every id in pets.html (my-applications.js listens to #statusFilter).
 
-// Same field names as the planned pets table (snake_case). shelter_name is
-// not a pets column: it comes from the shelters table, like in My applications.
-// shelter_id is the id of a shelter in sampleShelters (shelters.js).
+// The pets the open page loaded from the API (GET /pets, or one shelter's
+// pets on shelter details). Every page that shows pets fills it first, so the
+// functions that read it (findPetById, getAvailableShelterPets...) work there.
+// The fields are the columns of the pets table, plus shelter_name (below).
 // There's no age column: the age is worked out from birth_date (see below),
 // so it's never out of date. Pets without a photo have photo_url: null.
-// status matches the applications (my-applications.js): "pending" while at
-// least one application is waiting for review, "adopted" once one is approved.
-const samplePets = [
-  {
-    id: 1, shelter_id: 1, shelter_name: "Happy Paws Shelter",
-    name: "Max", species: "dog", breed_name: "Labrador Retriever", sex: "male",
-    birth_date: "2023-06-12", photo_url: "assets/images/pet-max.jpg", status: "available",
-    description: "A friendly, energetic dog who loves long walks and playing fetch. Great with children."
-  },
-  {
-    id: 2, shelter_id: 2, shelter_name: "Second Chance Rescue",
-    name: "Luna", species: "cat", breed_name: "British Shorthair", sex: "female",
-    birth_date: "2024-03-08", photo_url: "assets/images/pet-luna.jpg", status: "pending",
-    description: "A calm, affectionate cat who enjoys quiet afternoons on the windowsill. She loves gentle brushing."
-  },
-  {
-    id: 3, shelter_id: 1, shelter_name: "Happy Paws Shelter",
-    name: "Rocky", species: "dog", breed_name: "Beagle", sex: "male",
-    birth_date: "2025-05-20", photo_url: "assets/images/pet-rocky.jpg", status: "pending",
-    description: "A curious, playful young dog who follows his nose everywhere. He would love an active family."
-  },
-  {
-    id: 4, shelter_id: 2, shelter_name: "Second Chance Rescue",
-    name: "Bella", species: "dog", breed_name: "Golden Retriever", sex: "female",
-    birth_date: "2026-02-14", photo_url: null, status: "available",
-    description: "A sweet, cuddly puppy who is learning her first commands. She gets along well with other dogs."
-  },
-  {
-    id: 5, shelter_id: 4, shelter_name: "Whisker Haven Cat Rescue",
-    name: "Milo", species: "cat", breed_name: "Siamese", sex: "male",
-    birth_date: "2026-04-03", photo_url: null, status: "available",
-    description: "A chatty little kitten full of energy. He loves chasing toys and then curling up on a warm lap."
-  },
-  {
-    id: 6, shelter_id: 3, shelter_name: "Safe Haven Shelter",
-    name: "Daisy", species: "dog", breed_name: "Border Collie", sex: "female",
-    birth_date: "2021-09-05", photo_url: null, status: "available",
-    description: "A smart, hard-working dog who needs daily exercise and games. Best with an experienced owner."
-  },
-  {
-    id: 7, shelter_id: 4, shelter_name: "Whisker Haven Cat Rescue",
-    name: "Oliver", species: "cat", breed_name: "Maine Coon", sex: "male",
-    birth_date: "2017-11-22", photo_url: null, status: "available",
-    description: "A gentle senior cat who loves naps and soft blankets. He would be happiest in a quiet home."
-  },
-  {
-    id: 8, shelter_id: 1, shelter_name: "Happy Paws Shelter",
-    name: "Nala", species: "cat", breed_name: "Persian", sex: "female",
-    birth_date: "2020-07-30", photo_url: null, status: "pending",
-    description: "A shy but loving cat who warms up quickly once she trusts you. Perfect for a calm household."
-  },
-  {
-    id: 9, shelter_id: 3, shelter_name: "Safe Haven Shelter",
-    name: "Charlie", species: "dog", breed_name: "German Shepherd", sex: "male",
-    birth_date: "2017-01-10", photo_url: null, status: "pending",
-    description: "A loyal, well-trained older dog who knows many commands. He enjoys short walks and lots of attention."
-  },
-  {
-    id: 10, shelter_id: 1, shelter_name: "Happy Paws Shelter",
-    name: "Mia", species: "cat", breed_name: "Bengal", sex: "female",
-    birth_date: "2025-08-15", photo_url: null, status: "pending",
-    description: "A playful, adventurous cat who loves climbing and exploring. She needs plenty of toys."
-  },
-  {
-    id: 11, shelter_id: 1, shelter_name: "Happy Paws Shelter",
-    name: "Buddy", species: "dog", breed_name: "Cocker Spaniel", sex: "male",
-    birth_date: "2022-04-18", photo_url: null, status: "adopted",
-    description: "A happy, gentle dog who loves everyone he meets. His tail never stops wagging."
-  },
-  {
-    id: 12, shelter_id: 4, shelter_name: "Whisker Haven Cat Rescue",
-    name: "Coco", species: "cat", breed_name: "Ragdoll", sex: "female",
-    birth_date: "2026-03-01", photo_url: null, status: "adopted",
-    description: "A fluffy, relaxed kitten who loves being held. She purrs as soon as you pick her up."
-  }
-];
+let pets = [];
+
+// The API sends a pet's shelter_id; the cards and tables show the shelter's
+// name. This adds shelter_name to every pet in petList, from shelterList (the
+// shelters the page loaded). "Unknown shelter" if it isn't in the list.
+function addShelterNames(petList, shelterList) {
+  petList.forEach(function (pet) {
+    const shelter = shelterList.find(function (s) {
+      return s.id === pet.shelter_id;
+    });
+    pet.shelter_name = shelter ? shelter.name : "Unknown shelter";
+  });
+}
 
 // Text and Bootstrap colour class for each status badge.
 // Adopted is grey, so an adopted pet never looks available.
@@ -176,17 +113,17 @@ function createPetCard(pet) {
   return card;
 }
 
-// The Shelter filter: one <option> per shelter in sampleShelters (shelters.js).
+// The Shelter filter: one <option> per loaded shelter (shelters, shelters.js).
 // A link from the Shelters page (#pets?shelter=2) chooses that shelter, but
 // only if a shelter with that id exists; otherwise "All shelters" stays.
 function fillPetShelterFilter() {
   const select = $("#petShelterFilter");
-  sampleShelters.forEach(function (shelter) {
+  shelters.forEach(function (shelter) {
     select.append($("<option>").val(shelter.id).text(shelter.name));
   });
 
   const shelterId = getHashParam("shelter"); // from router.js: "2", or null
-  const shelterExists = sampleShelters.some(function (shelter) {
+  const shelterExists = shelters.some(function (shelter) {
     return String(shelter.id) === shelterId;
   });
   if (shelterExists) {
@@ -203,7 +140,7 @@ function getFilteredPets() {
   const sex = $("#petSexFilter").val();         // "all", "male" or "female"
   const status = $("#petStatusFilter").val();   // "all", "available", "pending" or "adopted"
 
-  return samplePets.filter(function (pet) {
+  return pets.filter(function (pet) {
     // An empty search ("") is part of every name, so it matches all pets
     // The select's value is text ("2") and shelter_id a number (2): Number() first
     return pet.name.toLowerCase().includes(search)
@@ -284,11 +221,18 @@ function showFirstPetPage() {
   renderPets();
 }
 
-// The router announces every loaded view; draw the cards when it's this one
+// The router announces every loaded view. On this one, ask the API for the
+// pets and the shelters (both at once, with $.when), then draw the cards.
 $(document).on("viewLoaded", function (e, route) {
   if (route === "pets") {
-    fillPetShelterFilter();
-    showFirstPetPage();
+    const request = $.when(PetService.getAll(), ShelterService.getAll());
+    loadPageData(request, function (petAnswer, shelterAnswer) { // utils/api.js
+      pets = petAnswer[0];
+      shelters = shelterAnswer[0];
+      addShelterNames(pets, shelters);
+      fillPetShelterFilter();
+      showFirstPetPage();
+    });
   }
 });
 

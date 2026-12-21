@@ -1,7 +1,7 @@
 <!-- Vet dashboard view: for vets (navbar: "Vet" -> "Dashboard").
-     Milestone 1 uses sample data: the pets (js/pets.js), the health records
-     and the demo vet (js/pet-details.js). Everything is worked out by
-     js/vet-dashboard.js; lists are made from the <template>s at the bottom.
+     js/vet-dashboard.js loads the pets, the health records and the vet's
+     account from the REST API and works everything out; lists are made from
+     the <template>s at the bottom.
      Health records are added right here, in the same two vet forms as on the
      pet's page (same ids, so js/pet-details.js saves them for both pages). -->
 
@@ -16,7 +16,7 @@
     </div>
 
     <!-- After a vet record or vaccination is saved; JS sets the text -->
-    <div id="vetSaved" class="alert alert-success d-none" role="status"></div>
+    <div id="vetSaved" class="alert alert-success saved-message d-none" role="status"></div>
 
     <!-- ===== Summary cards (no appointments: the project doesn't have them) =====
          align-items-start: the content starts at the top of every card, so the
@@ -211,18 +211,22 @@
       <form id="vetRecordForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h2 id="vetRecordModalTitle" class="modal-title h5">
-            Add vet record for <span class="detail-pet-name"></span>
+            <span class="health-form-verb">Add</span> vet record for <span class="detail-pet-name"></span>
           </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <!-- The pet the record is for (set by JS) -->
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
+          <!-- The pet the record is for (set by JS). The record's id stays
+               empty here: records are edited on the pet's page. -->
           <input type="hidden" id="vetRecordPetId">
+          <input type="hidden" id="vetRecordId" class="health-record-id">
           <div class="mb-3">
             <label for="visitDate" class="form-label">Visit date</label>
-            <!-- max (today) is set by JS: a visit can't be in the future -->
+            <!-- min (the pet's birth date) and max (today) are set by JS -->
             <input type="date" class="form-control" id="visitDate" required>
-            <div class="invalid-feedback">Choose the visit date (not in the future).</div>
+            <div class="invalid-feedback">Choose the visit date (not before the pet was born, not in the future).</div>
           </div>
           <div class="mb-3">
             <label for="visitReason" class="form-label">Reason for the visit</label>
@@ -262,13 +266,17 @@
       <form id="vaccinationForm" class="modal-content" novalidate>
         <div class="modal-header">
           <h2 id="vaccinationModalTitle" class="modal-title h5">
-            Add vaccination for <span class="detail-pet-name"></span>
+            <span class="health-form-verb">Add</span> vaccination for <span class="detail-pet-name"></span>
           </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <!-- The pet the vaccination is for (set by JS) -->
+          <!-- The backend's error, if it refuses the data (sendForm() in js/auth.js) -->
+          <div class="alert alert-danger d-none form-error" role="alert"></div>
+          <!-- The pet the vaccination is for (set by JS). Its id stays empty
+               here: vaccinations are edited on the pet's page. -->
           <input type="hidden" id="vaccinationPetId">
+          <input type="hidden" id="vaccinationId" class="health-record-id">
           <div class="mb-3">
             <label for="vaccineName" class="form-label">Vaccine</label>
             <input type="text" class="form-control" id="vaccineName" maxlength="100"
@@ -278,9 +286,9 @@
           <div class="row g-3">
             <div class="col-sm-6">
               <label for="vaccineDateGiven" class="form-label">Date given</label>
-              <!-- max (today) is set by JS -->
+              <!-- min (the pet's birth date) and max (today) are set by JS -->
               <input type="date" class="form-control" id="vaccineDateGiven" required>
-              <div class="invalid-feedback">Choose the date (not in the future).</div>
+              <div class="invalid-feedback">Choose the date (not before the pet was born, not in the future).</div>
             </div>
             <div class="col-sm-6">
               <label for="vaccineNextDue" class="form-label">

@@ -1,18 +1,17 @@
 // Manage pets page (admin): every pet (also adopted ones), with search,
 // filters, and add / edit / delete in modals.
-// Milestone 1: sample data, kept until the page is reloaded. The pets are
-// samplePets from pets.js, so changes show up on the Pets pages too.
-// From M4 saving and deleting become requests to the REST API.
+// From M4 the pets come from the REST API (services/pet-service.js), and
+// saving and deleting are requests to it.
 //
-// Reuses: samplePets, petStatusBadges and capitalizeFirstLetter (pets.js),
-// sampleShelters (shelters.js), sampleAdoptionApplications and formatDate
-// (my-applications.js), sampleVetRecords, sampleVaccinations and
-// getTodayIsoDate (pet-details.js), findPetById (vet-dashboard.js),
-// getNextId (admin-dashboard.js), updateStatusWarning (manage-applications.js),
-// and resetForm and checkTrimmedFields (auth.js).
+// Reuses: pets, addShelterNames, petStatusBadges and capitalizeFirstLetter
+// (pets.js), shelters (shelters.js), applications and formatDate
+// (my-applications.js), getTodayIsoDate (pet-details.js), findPetById
+// (vet-dashboard.js), updateStatusWarning (manage-applications.js), and
+// resetForm, checkTrimmedFields and sendForm (auth.js).
 
+// A shelter from the loaded shelters (also used by manage-shelters.js)
 function findShelterById(shelterId) {
-  return sampleShelters.find(function (shelter) {
+  return shelters.find(function (shelter) {
     return shelter.id === shelterId;
   });
 }
@@ -20,18 +19,9 @@ function findShelterById(shelterId) {
 // One <option> per shelter in the filter and in the form (options added by JS
 // are not part of the HTML, so form.reset() goes back to the first option)
 function fillManagePetShelterOptions() {
-  sampleShelters.forEach(function (shelter) {
+  shelters.forEach(function (shelter) {
     $("#managePetShelter, #petFormShelter").append($("<option>").val(shelter.id).text(shelter.name));
   });
-}
-
-// How many records point to this pet: adoption applications and health
-// records. Deleting the pet would lose them, so it isn't allowed then.
-function countPetHistory(petId) {
-  const isThisPet = function (item) { return item.pet_id === petId; };
-  return sampleAdoptionApplications.filter(isThisPet).length
-    + sampleVetRecords.filter(isThisPet).length
-    + sampleVaccinations.filter(isThisPet).length;
 }
 
 // The pets that match the search (name or breed) AND every filter
@@ -40,7 +30,7 @@ function getFilteredManagedPets() {
   const species = $("#managePetSpecies").val();
   const status = $("#managePetStatus").val();
   const shelter = $("#managePetShelter").val(); // "all" or a shelter id, e.g. "2"
-  return samplePets.filter(function (pet) {
+  return pets.filter(function (pet) {
     const matchesSearch = pet.name.toLowerCase().includes(search)
       || pet.breed_name.toLowerCase().includes(search);
     return matchesSearch
@@ -74,25 +64,44 @@ function renderManagePets() {
     body.append(createManagedPetRow(pet));
   });
 
-  const word = samplePets.length === 1 ? "pet" : "pets";
-  $("#managePetCount").text(shown.length === samplePets.length
-    ? samplePets.length + " " + word
-    : "Showing " + shown.length + " of " + samplePets.length + " " + word);
+  const word = pets.length === 1 ? "pet" : "pets";
+  $("#managePetCount").text(shown.length === pets.length
+    ? pets.length + " " + word
+    : "Showing " + shown.length + " of " + pets.length + " " + word);
   $("#managePetTableWrapper").toggleClass("d-none", shown.length === 0);
   $("#managePetEmpty").toggleClass("d-none", shown.length > 0);
+}
+
+// Asks the API for every pet and every application (for the status warning
+// in the form), both at once, then draws the table. Called when the page
+// opens (after the shelters) and after every save or delete.
+function loadManagePets() {
+  const request = $.when(PetService.getAll(), AdoptionApplicationService.getAll());
+  loadPageData(request, function (petAnswer, applicationAnswer) { // utils/api.js
+    pets = petAnswer[0];
+    applications = applicationAnswer[0];
+    addShelterNames(pets, shelters);
+    renderManagePets();
+  });
 }
 
 // After a save or delete: the message above the table, and the table again
 function showManagePetSaved(message) {
   $("#managePetSaved").text(message).removeClass("d-none");
-  renderManagePets();
+  loadManagePets();
 }
 
+// The page opens: first the shelters (the two selects need them, and the
+// table shows their names), then the pets. The shelters aren't loaded again
+// after a save: they don't change on this page.
 $(document).on("viewLoaded", function (e, route) {
   if (route === "manage-pets") {
-    fillManagePetShelterOptions();
     $("#petFormBirthDate").attr("max", getTodayIsoDate()); // no birth dates in the future
-    renderManagePets();
+    loadPageData(ShelterService.getAll(), function (shelterList) {
+      shelters = shelterList;
+      fillManagePetShelterOptions();
+      loadManagePets();
+    });
   }
 });
 
@@ -118,12 +127,14 @@ function openPetForm(pet) {
   $("#petFormName").val(isNew ? "" : pet.name);
   $("#petFormSpecies").val(isNew ? "dog" : pet.species);
   $("#petFormBreed").val(isNew ? "" : pet.breed_name);
+  $("#petFormBreedApiId").val(isNew ? "" : pet.breed_api_id || "");
   $("#petFormSex").val(isNew ? "male" : pet.sex);
   $("#petFormBirthDate").val(isNew ? "" : pet.birth_date);
   $("#petFormShelter").val(isNew ? "" : pet.shelter_id);
   $("#petFormStatus").val(isNew ? "available" : pet.status);
   updatePetFormStatusWarning();
   $("#petFormDescription").val(isNew ? "" : pet.description || "");
+  $("#petFormPhotoUrl").val(isNew ? "" : pet.photo_url || "");
   bootstrap.Modal.getOrCreateInstance(document.getElementById("petFormModal")).show();
 }
 
@@ -143,6 +154,8 @@ $(document).on("click", ".edit-pet", function () {
   openPetForm(findPetById(Number($(this).attr("data-id"))));
 });
 
+// "Save": POST /pets or PUT /pets/{id}. An empty photo address is sent as
+// null: the pet then shows "Photo coming soon".
 $(document).on("submit", "#petForm", function (e) {
   e.preventDefault();
   checkTrimmedFields(this); // from auth.js
@@ -151,34 +164,27 @@ $(document).on("submit", "#petForm", function (e) {
     return;
   }
 
+  const form = this;
   const id = $("#managePetId").val(); // "" for a new pet
-  const shelter = findShelterById(Number($("#petFormShelter").val()));
-  // The new values. shelter_name is copied from the chosen shelter, because the
-  // pet cards show it (in M4 the API joins it from the shelters table).
-  const values = {
+  const pet = {
+    shelter_id: Number($("#petFormShelter").val()),
     name: $("#petFormName").val().trim(),
     species: $("#petFormSpecies").val(),
     breed_name: $("#petFormBreed").val().trim(),
+    breed_api_id: $("#petFormBreedApiId").val().trim() || null,
     sex: $("#petFormSex").val(),
     birth_date: $("#petFormBirthDate").val(),
-    shelter_id: shelter.id,
-    shelter_name: shelter.name,
     status: $("#petFormStatus").val(),
-    description: $("#petFormDescription").val().trim() || null
+    description: $("#petFormDescription").val().trim() || null,
+    photo_url: $("#petFormPhotoUrl").val().trim() || null
   };
 
-  // Demo (M1): saved in samplePets. In M4: POST /pets or PUT /pets/{id}.
-  if (id === "") {
-    values.id = getNextId(samplePets);
-    values.photo_url = null; // no photo uploads yet: "Photo coming soon"
-    samplePets.push(values);
-    showManagePetSaved(values.name + " was added.");
-  } else {
-    // Object.assign copies every value into the existing pet object
-    Object.assign(findPetById(Number(id)), values);
-    showManagePetSaved("Changes to " + values.name + " were saved.");
-  }
-  bootstrap.Modal.getInstance(document.getElementById("petFormModal")).hide();
+  const request = id === "" ? PetService.create(pet) : PetService.update(Number(id), pet);
+  const message = id === "" ? pet.name + " was added." : "Changes to " + pet.name + " were saved.";
+  sendForm(form, request, function () {
+    bootstrap.Modal.getInstance(document.getElementById("petFormModal")).hide();
+    showManagePetSaved(message);
+  });
 });
 
 // The form closed (saved, Cancel, X or Esc): empty it for next time
@@ -189,30 +195,28 @@ $(document).on("hidden.bs.modal", "#petFormModal", function () {
 
 // ---------- Delete ----------
 
-// Opens the delete modal: it asks first, or explains why the pet can't be deleted
+// Opens the delete modal: it asks first. The backend decides whether the pet
+// can be deleted: not while applications or health records belong to it
+// (409). Its message is then shown in the modal.
 $(document).on("click", ".delete-pet", function () {
   const pet = findPetById(Number($(this).attr("data-id")));
-  const historyCount = countPetHistory(pet.id);
-  const canDelete = historyCount === 0;
-
   $("#petDeleteTitle").text("Delete " + pet.name + "?");
-  $("#petDeleteText").text(canDelete
-    ? "This removes " + pet.name + " from PawFriends. It can't be undone."
-    : pet.name + " can't be deleted: " + historyCount + " application(s) or health record(s) "
-      + "belong to this pet and would be lost. You can change its status instead.");
-  $("#confirmDeletePet").attr("data-id", pet.id).toggleClass("d-none", !canDelete);
+  $("#petDeleteText").text("This removes " + pet.name + " from PawFriends. It can't be undone.");
+  $("#petDeleteId").val(pet.id);
   bootstrap.Modal.getOrCreateInstance(document.getElementById("petDeleteModal")).show();
 });
 
-$(document).on("click", "#confirmDeletePet", function () {
-  const pet = findPetById(Number($(this).attr("data-id")));
-  // Check again: for a pet with history the button is only hidden (d-none),
-  // so a script could still click it. From M4 the backend checks this too.
-  if (pet === undefined || countPetHistory(pet.id) > 0) {
-    return;
-  }
-  // splice(index, 1) removes one item from the array at that position
-  samplePets.splice(samplePets.indexOf(pet), 1);
-  bootstrap.Modal.getInstance(document.getElementById("petDeleteModal")).hide();
-  showManagePetSaved(pet.name + " was deleted.");
+// "Delete" in the modal -> DELETE /pets/{id}
+$(document).on("submit", "#petDeleteForm", function (e) {
+  e.preventDefault();
+  const pet = findPetById(Number($("#petDeleteId").val()));
+  sendForm(this, PetService.delete(pet.id), function () {
+    bootstrap.Modal.getInstance(document.getElementById("petDeleteModal")).hide();
+    showManagePetSaved(pet.name + " was deleted.");
+  });
+});
+
+// The delete modal closed: hide an error from the last try
+$(document).on("hidden.bs.modal", "#petDeleteModal", function () {
+  resetForm(document.getElementById("petDeleteForm")); // from auth.js
 });

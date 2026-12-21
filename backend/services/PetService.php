@@ -15,8 +15,8 @@ class PetService extends BaseService
     private const SEXES = ['male', 'female'];
     private const STATUSES = ['available', 'pending', 'adopted'];
 
-    // Fields the forms don't have yet (no photo upload; the breed id comes in
-    // M4). If a request doesn't send them, update() keeps the stored values.
+    // Optional fields that a request may leave out (the frontend's pet forms
+    // send both). If a request doesn't send them, update() keeps the stored values.
     private const KEPT_IF_NOT_SENT = ['photo_url', 'breed_api_id'];
 
     public function __construct(

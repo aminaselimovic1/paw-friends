@@ -1,26 +1,21 @@
-// Demo role switcher (Milestone 1).
-// There's no login until Milestone 4, so the "Demo: view as" menu decides
-// the role. From M4 the role comes from the JWT token instead: getRole()
-// changes, and showLinksFor() stays the same.
+// Roles: who is logged in, and which parts of the page they see.
+// Milestone 1 had a "Demo: view as" menu that chose the role. From M4 the
+// role comes from the login token (services/auth-service.js): getRole()
+// changed, and showLinksFor() stayed the same.
 
-// The current role: "guest", "user", "vet" or "admin".
-// localStorage keeps it when the page is reloaded.
+// The current role: "guest", "user", "vet" or "admin". It's read from the
+// token on every call, so an expired token makes you a guest again.
+// (Hiding links is only for the page: the backend checks the role itself.)
 function getRole() {
-  return localStorage.getItem("demoRole") || "guest";
+  const user = AuthService.getCurrentUser();
+  return user === null ? "guest" : user.role;
 }
 
-// The account that is "logged in" for the current role, from sampleUsers
-// (manage-users.js): Lejla, Emina or Selma; undefined for a guest. Profile
-// and the dashboards all read the same account, so a change shows everywhere.
-// From M4 the logged-in user comes from the JWT token instead.
-function getDemoAccount() {
-  const accountIds = { user: demoUserId, vet: demoVet.id, admin: demoAdminId };
-  return findUserById(accountIds[getRole()]);
-}
-
-function setRole(role) {
-  localStorage.setItem("demoRole", role);
-  showLinksFor(role);
+// The logged-in user's id from the token, or null for a guest. Profile, My
+// applications and the dashboards ask the API for this account's data.
+function getCurrentUserId() {
+  const user = AuthService.getCurrentUser();
+  return user === null ? null : user.id;
 }
 
 // Shows only the elements (navbar items and parts of views) whose data-roles
@@ -32,26 +27,19 @@ function showLinksFor(role) {
     // d-none is Bootstrap's class for display: none
     $(this).toggleClass("d-none", !allowedRoles.includes(role));
   });
-  $("#roleSelect").val(role);
 }
 
-// A different role is picked in the demo menu. The new role may not be
-// allowed on the current page, so check it again (router.js).
-$(document).on("change", "#roleSelect", function () {
-  setRole($(this).val());
-  redirectIfNotAllowed(getRouteFromHash());
-});
-
-// "Log out" (in the navbar, or a .logout-action link in a view) makes you
-// a guest again. Its link then goes to #home.
+// "Log out" (in the navbar, or a .logout-action link in a view) forgets the
+// token, so you're a guest again. Its link then goes to #home.
 $(document).on("click", "#logoutButton, .logout-action", function () {
-  setRole("guest");
+  AuthService.logout();
+  showLinksFor("guest");
 });
 
 // Show the right links when the page first opens
 $(document).ready(function () {
+  // The M1 demo menu saved its role as "demoRole" in localStorage. Nothing
+  // reads it any more, so remove it from browsers that still have it.
+  localStorage.removeItem("demoRole");
   showLinksFor(getRole());
 });
-
-
-
